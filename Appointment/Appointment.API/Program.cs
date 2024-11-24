@@ -1,3 +1,16 @@
+using Appointment.Data.Context;
+using Appointment.Data.Repositories.Interfaces;
+using Appointment.Data.Repositories;
+using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
+using Appointment.Data.Models;
+using Appointment.Service.Interfaces;
+using Appointment.Core.Aggregates.Business;
+using Appointment.Core.Aggregates.Customer;
+using Appointment.Core.Aggregates.Employee;
+using Appointment.Core.Aggregates.Appointment;
+using Appointment.Service.Implementations;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -15,7 +28,21 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(AppConfig.SqlConnString));
 
+builder.Services.AddScoped<IBusinessRepository<Business>, BusinessRepository>();
+builder.Services.AddScoped<IBusinessRepository<BusinessSector>, BusinessSectorRepository>();
+builder.Services.AddScoped<IBusinessRepository<BusinessInfo>, BusinessInfoRepository>();
+builder.Services.AddScoped<IBusinessRepository<BusinessService>, BusinessServiceRepository>();
+builder.Services.AddScoped<IBusinessRepository<BusinessWorkDateHour>, BusinessWorkDateHourRepository>();
+builder.Services.AddScoped<ICustomerRepository<Customer>, CustomerRepository>();
+builder.Services.AddScoped<IEmployeeRepository<Employee>, EmployeeRepository>();
+builder.Services.AddScoped<IAppointmentRepository<BusinessAppointment>, AppointmentRepository>();
+builder.Services.AddScoped<IBusinessService, BusinessServices>();
+//builder.Services.AddScoped<ICustomerService, CustomerService>();
+//builder.Services.AddScoped<IEmployeeService, EmployeeService>();
+//builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 app.UseHttpsRedirection();
 
 app.UseAuthorization();

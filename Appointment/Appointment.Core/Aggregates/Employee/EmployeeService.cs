@@ -1,10 +1,11 @@
-﻿using System;
+﻿using Appointment.Core.ValueObject;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Appointment.Data.Entities
+namespace Appointment.Core.Aggregates.Employee
 {
     public class EmployeeService : Entity
     {

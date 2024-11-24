@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Appointment.Data.Entities
+namespace Appointment.Core.ValueObject
 {
     public interface IEntity
     {
