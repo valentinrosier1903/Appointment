@@ -39,7 +39,7 @@ builder.Services.AddScoped<IBusinessRepository<BusinessWorkDateHour>, BusinessWo
 builder.Services.AddScoped<ICustomerRepository<Customer>, CustomerRepository>();
 builder.Services.AddScoped<IEmployeeRepository<Employee>, EmployeeRepository>();
 builder.Services.AddScoped<IAppointmentRepository<BusinessAppointment>, AppointmentRepository>();
-builder.Services.AddScoped<IBusinessService, BusinessServices>();
+builder.Services.AddScoped<IBusinessServices, BusinessServices>();
 //builder.Services.AddScoped<ICustomerService, CustomerService>();
 //builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 //builder.Services.AddScoped<IAppointmentService, AppointmentService>();

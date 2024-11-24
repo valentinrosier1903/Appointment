@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace Appointment.Service.Implementations
 {
-    public class BusinessServices : IBusinessService
+    public class BusinessServices : IBusinessServices
     {
         private readonly IBusinessRepository<Business> _businessRepository;
 

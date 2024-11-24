@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace Appointment.Service.Interfaces
 {
-    public interface IBusinessService
+    public interface IBusinessServices
     {
         Task<BusinessDto> GetBusinessByIdAsync(int id);
         Task<List<BusinessDto>> GetAllBusinessesAsync();

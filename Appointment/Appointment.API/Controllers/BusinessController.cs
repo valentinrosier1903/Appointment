@@ -8,9 +8,9 @@ namespace Appointment.API.Controllers
     [Route("api/[controller]")]
     public class BusinessController : ControllerBase
     {
-        private readonly IBusinessService _businessService;
+        private readonly IBusinessServices _businessService;
 
-        public BusinessController(IBusinessService businessService)
+        public BusinessController(IBusinessServices businessService)
         {
             _businessService = businessService;
         }
