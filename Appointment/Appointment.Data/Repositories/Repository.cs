@@ -1,4 +1,4 @@
-﻿using Appointment.Data.Entities;
+﻿using Appointment.Core.ValueObject;
 using System;
 using System.Collections.Generic;
 using System.Linq;
