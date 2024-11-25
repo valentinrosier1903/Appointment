@@ -1,4 +1,5 @@
-﻿using Appointment.Service.DTOs;
+﻿using Appointment.API.Models;
+using Appointment.Service.DTOs;
 using Appointment.Service.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,11 +10,20 @@ namespace Appointment.API.Controllers
     public class BusinessController : ControllerBase
     {
         private readonly IBusinessServices _businessService;
+        private readonly IBusinessInfoService _businessInfoService;
+        private readonly IBusinessSectorService _businessSectorService;
+        private readonly IBusinessServicesService _businessServicesService;
+        private readonly IBusinessWorkDateHourService _businessWorkDateHourService;
 
-        public BusinessController(IBusinessServices businessService)
+        public BusinessController(IBusinessServices businessService, IBusinessInfoService businessInfoService, IBusinessSectorService businessSectorService, IBusinessServicesService businessServicesService, IBusinessWorkDateHourService businessWorkDateHourService)
         {
             _businessService = businessService;
+            _businessInfoService = businessInfoService;
+            _businessSectorService = businessSectorService;
+            _businessServicesService = businessServicesService;
+            _businessWorkDateHourService = businessWorkDateHourService;
         }
+        #region Business Controller
 
         [HttpGet("{id}")]
         public async Task<IActionResult> GetBusiness(int id)
@@ -22,12 +32,60 @@ namespace Appointment.API.Controllers
             return Ok(business);
         }
 
+        [HttpGet]
+        public async Task<IActionResult> GetBusinessAll()
+        {
+            var business = await _businessService.GetAllBusinessesAsync();
+            return Ok(business);
+        }
         [HttpPost]
         public async Task<IActionResult> CreateBusiness([FromBody] BusinessDto dto)
         {
             await _businessService.CreateBusinessAsync(dto);
             return CreatedAtAction(nameof(GetBusiness), new { id = dto.Name }, null);
         }
+        [HttpPut("{id}")]
+        public async Task<ServiceResponse<bool>> UpdateBusiness(int id, [FromBody] BusinessDto dto)
+        {
+                var servismodel=new ServiceResponse<bool>();
+            try
+            {
+                await _businessService.UpdateBusinessAsync(id, dto);
+                servismodel.Success = true;
+                servismodel.Message = "Business updated successfully.";
+                servismodel.Data = true;
+                return servismodel;
+            }
+            catch (Exception ex)
+            {
+                servismodel.Success = false;
+                servismodel.Message = "Business updated error.";
+                servismodel.Data = false;
+            }
+            return servismodel;
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<ServiceResponse<bool>> DeleteBusiness(int id)
+        {
+            var servismodel = new ServiceResponse<bool>();
+            try
+            {
+                await _businessService.DeleteBusinessAsync(id);
+                servismodel.Success = true;
+                servismodel.Message = "Business deleted successfully.";
+                servismodel.Data = true;
+                return servismodel;
+            }
+            catch (Exception ex)
+            {
+                servismodel.Success = false;
+                servismodel.Message = "Business deleted error.";
+                servismodel.Data = false;
+            }
+            return servismodel;
+        }
+        #endregion
     }
 
 }

@@ -8,6 +8,7 @@ namespace Appointment.Service.DTOs
 {
     public class BusinessDto
     {
+        public int No { get; set; }
         public string Name { get; set; }
         public int BusinessSector { get; set; }
         public string Mail { get; set; }
