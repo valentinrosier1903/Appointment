@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace Appointment.Core.Aggregates.Employee
 {
-    public class EmployeeService : Entity
+    public class EmployeesService : Entity
     {
         public int EmployeeId { get; set; }
         public int BusinessServiceId { get; set; }

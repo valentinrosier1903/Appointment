@@ -37,33 +37,13 @@ namespace Appointment.Data.Context
         public DbSet<BusinessWorkDateHour> BusinessWorkDateHours { get; set; }
         public DbSet<Customer> Customers { get; set; }
         public DbSet<Employee> Employees { get; set; }
-        public DbSet<EmployeeService> EmployeesService { get; set; }
+        public DbSet<EmployeesService> EmployeesService { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.ApplyConfiguration(new BusinessConfiguration());
             modelBuilder.ApplyConfiguration(new AppointmentConfiguration());
             modelBuilder.ApplyConfiguration(new CustomerConfiguration());
             modelBuilder.ApplyConfiguration(new EmployeeConfiguration());
-
-            modelBuilder.Entity<Business>()
-          .HasOne(b => b.BusinessInfo)
-          .WithOne()
-          .HasForeignKey<BusinessInfo>(bi => bi.BusinessId);
-
-            modelBuilder.Entity<Business>()
-                .HasOne(b => b.BusinessWorkDateHour)
-                .WithOne()
-                .HasForeignKey<BusinessWorkDateHour>(bw => bw.BusinessId);
-
-            modelBuilder.Entity<BusinessService>()
-                .HasOne<Business>()
-                .WithMany(b => b.BusinessServices)
-                .HasForeignKey(bs => bs.BusinessId);
-
-            modelBuilder.Entity<BusinessSector>()
-                .HasMany<Business>()
-                .WithOne(b => b.BusinessSectors)
-                .HasForeignKey(b => b.BusinessSector);
             // Diğer konfigürasyonlar burada eklenir
         }
 

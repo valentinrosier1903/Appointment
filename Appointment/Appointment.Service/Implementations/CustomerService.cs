@@ -1,6 +1,10 @@
 ﻿using Appointment.Core.Aggregates.Customer;
+using Appointment.Data.Repositories;
 using Appointment.Data.Repositories.Interfaces;
+using Appointment.Service.DTOs;
+using Appointment.Service.Exceptions;
 using Appointment.Service.Interfaces;
+using Appointment.Service.Mappers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,6 +19,47 @@ namespace Appointment.Service.Implementations
         public CustomerService(ICustomerRepository<Customer> customerRepository)
         {
             _customerRepository = customerRepository;
+        }
+
+        public async Task CreateCustomerAsync(CustomerDTO dto)
+        {
+            var customer = CustomerMapper.ToModel(dto);
+            await _customerRepository.AddAsync(customer);
+        }
+
+        public async Task DeleteCustomerAsync(int id)
+        {
+            var customer = await _customerRepository.GetByIdAsync(id);
+            if (customer == null)
+                throw new NotFoundException($"Customer with ID {id} not found.");
+
+            await _customerRepository.DeleteAsync(customer);
+        }
+
+        public async Task<List<CustomerDTO>> GetAllCustomersAsync()
+        {
+            var customers = await _customerRepository.GetAllAsync();
+            return CustomerMapper.ToDtoList(customers);
+        }
+
+        public async Task<CustomerDTO> GetCustomerByIdAsync(int id)
+        {
+            var customer = await _customerRepository.GetByIdAsync(id);
+            if (customer == null)
+                throw new NotFoundException($"Customer with ID {id} not found.");
+
+            return CustomerMapper.ToDto(customer);
+        }
+
+        public async Task UpdateCustomerAsync(int id, CustomerDTO dto)
+        {
+            var customer = await _customerRepository.GetByIdAsync(id);
+            if (customer == null)
+                throw new NotFoundException($"Customer with ID {id} not found.");
+            customer = CustomerMapper.ToModel(dto);
+
+            //business.UpdateInfo(dto.Name, dto.Sector);
+            await _customerRepository.UpdateAsync(customer);
         }
     }
 }

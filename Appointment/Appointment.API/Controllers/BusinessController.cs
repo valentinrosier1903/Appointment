@@ -23,7 +23,7 @@ namespace Appointment.API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> CreateBusiness([FromBody] CreateBusinessDto dto)
+        public async Task<IActionResult> CreateBusiness([FromBody] BusinessDto dto)
         {
             await _businessService.CreateBusinessAsync(dto);
             return CreatedAtAction(nameof(GetBusiness), new { id = dto.Name }, null);

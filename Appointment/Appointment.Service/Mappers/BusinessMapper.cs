@@ -27,6 +27,22 @@ namespace Appointment.Service.Mappers
             BusinessDto businessDto = mapper.Map<BusinessDto>(business);
             return businessDto;
         }
+        public static Business ToModel(BusinessDto business)
+        {
+            // Mapping configuration
+            var config = new MapperConfiguration(cfg =>
+            {
+                cfg.CreateMap<BusinessDto, Business>();
+                cfg.CreateMap<BusinessServiceDTO, BusinessService>();
+                cfg.CreateMap<BusinessInfoDTO, BusinessInfo>();
+                cfg.CreateMap<BusinessSectorDTO, BusinessSector>();
+                cfg.CreateMap<BusinessWorkDateHourDTO, BusinessWorkDateHour>();
+            });
+
+            var mapper = config.CreateMapper();
+            Business businessDto = mapper.Map<Business>(business);
+            return businessDto;
+        }
         public static List<BusinessDto> ToDtoList(List<Business> businesses)
         {
             // Mapping configuration

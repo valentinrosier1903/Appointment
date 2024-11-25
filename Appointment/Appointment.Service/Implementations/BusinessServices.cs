@@ -36,17 +36,18 @@ namespace Appointment.Service.Implementations
             return BusinessMapper.ToDtoList(businesses);
         }
 
-        public async Task CreateBusinessAsync(CreateBusinessDto dto)
+        public async Task CreateBusinessAsync(BusinessDto dto)
         {
-            var business = new Business();
+            var business = BusinessMapper.ToModel(dto);
             await _businessRepository.AddAsync(business);
         }
 
-        public async Task UpdateBusinessAsync(int id, UpdateBusinessDto dto)
+        public async Task UpdateBusinessAsync(int id, BusinessDto dto)
         {
             var business = await _businessRepository.GetByIdAsync(id);
             if (business == null)
                 throw new NotFoundException($"Business with ID {id} not found.");
+            business = BusinessMapper.ToModel(dto);
 
             //business.UpdateInfo(dto.Name, dto.Sector);
             await _businessRepository.UpdateAsync(business);
