@@ -1,5 +1,6 @@
 ﻿using Appointment.Core.Aggregates.Business;
 using Appointment.Service.DTOs;
+using AutoMapper;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,17 +13,35 @@ namespace Appointment.Service.Mappers
     {
         public static BusinessDto ToDto(Business business)
         {
-            return new BusinessDto
+            // Mapping configuration
+            var config = new MapperConfiguration(cfg =>
             {
-                Name = business.Name,
-                 AuthorisedName = business.AuthorisedName,
-                BusinessSector = business.BusinessSector,
-                Mail = business.Mail,
-                Password = business.Password,
-                PhoneNumber = business.PhoneNumber,
-                PhoneCountryCode = business.PhoneCountryCode,
-                 
-            };
+                cfg.CreateMap<Business, BusinessDto>();
+                cfg.CreateMap<BusinessService, BusinessServiceDTO>();
+                cfg.CreateMap<BusinessInfo, BusinessInfoDTO>();
+                cfg.CreateMap<BusinessSector, BusinessSectorDTO>();
+                cfg.CreateMap<BusinessWorkDateHour, BusinessWorkDateHourDTO>();
+            });
+
+            var mapper = config.CreateMapper();
+            BusinessDto businessDto = mapper.Map<BusinessDto>(business);
+            return businessDto;
+        }
+        public static List<BusinessDto> ToDtoList(List<Business> businesses)
+        {
+            // Mapping configuration
+            var config = new MapperConfiguration(cfg =>
+            {
+                cfg.CreateMap<Business, BusinessDto>();
+                cfg.CreateMap<BusinessService, BusinessServiceDTO>();
+                cfg.CreateMap<BusinessInfo, BusinessInfoDTO>();
+                cfg.CreateMap<BusinessSector, BusinessSectorDTO>();
+                cfg.CreateMap<BusinessWorkDateHour, BusinessWorkDateHourDTO>();
+            });
+
+            var mapper = config.CreateMapper();
+            List<BusinessDto> businessDto = mapper.Map<List<BusinessDto>>(businesses);
+            return businessDto;
         }
     }
 

@@ -33,7 +33,7 @@ namespace Appointment.Service.Implementations
         public async Task<List<BusinessDto>> GetAllBusinessesAsync()
         {
             var businesses = await _businessRepository.GetAllAsync();
-            return businesses.Select(BusinessMapper.ToDto).ToList();
+            return BusinessMapper.ToDtoList(businesses);
         }
 
         public async Task CreateBusinessAsync(CreateBusinessDto dto)

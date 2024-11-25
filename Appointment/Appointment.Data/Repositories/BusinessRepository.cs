@@ -32,13 +32,21 @@ namespace Appointment.Data.Repositories
 
         public async Task<List<Business>> GetAllAsync()
         {
-            return await _context.Businesses.ToListAsync();
+            return await _context.Businesses
+                     .Include(b => b.BusinessInfo)
+                     .Include(b => b.BusinessServices)
+                     .ToListAsync();
+            //return await _context.Businesses.ToListAsync();
         }
 
         public async Task<Business> GetByIdAsync(int id)
         {
             return await _context.Businesses
-            .FirstOrDefaultAsync(b => b.No == id);
+                    .Include(b => b.BusinessInfo)
+                    .Include(b => b.BusinessServices)
+                    .FirstOrDefaultAsync(b => b.No == id);
+            //return await _context.Businesses
+            //.FirstOrDefaultAsync(b => b.No == id);
         }
 
         public async Task UpdateAsync(Business business)

@@ -44,6 +44,26 @@ namespace Appointment.Data.Context
             modelBuilder.ApplyConfiguration(new AppointmentConfiguration());
             modelBuilder.ApplyConfiguration(new CustomerConfiguration());
             modelBuilder.ApplyConfiguration(new EmployeeConfiguration());
+
+            modelBuilder.Entity<Business>()
+          .HasOne(b => b.BusinessInfo)
+          .WithOne()
+          .HasForeignKey<BusinessInfo>(bi => bi.BusinessId);
+
+            modelBuilder.Entity<Business>()
+                .HasOne(b => b.BusinessWorkDateHour)
+                .WithOne()
+                .HasForeignKey<BusinessWorkDateHour>(bw => bw.BusinessId);
+
+            modelBuilder.Entity<BusinessService>()
+                .HasOne<Business>()
+                .WithMany(b => b.BusinessServices)
+                .HasForeignKey(bs => bs.BusinessId);
+
+            modelBuilder.Entity<BusinessSector>()
+                .HasMany<Business>()
+                .WithOne(b => b.BusinessSectors)
+                .HasForeignKey(b => b.BusinessSector);
             // Diğer konfigürasyonlar burada eklenir
         }
 
