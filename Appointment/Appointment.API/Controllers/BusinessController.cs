@@ -25,27 +25,27 @@ namespace Appointment.API.Controllers
         }
         #region Business Controller
 
-        [HttpGet("{id}")]
+        [HttpGet("GetBusiness")]
         public async Task<IActionResult> GetBusiness(int id)
         {
             var business = await _businessService.GetBusinessByIdAsync(id);
             return Ok(business);
         }
 
-        [HttpGet]
+        [HttpGet("GetBusinessAll")]
         public async Task<IActionResult> GetBusinessAll()
         {
             var business = await _businessService.GetAllBusinessesAsync();
             return Ok(business);
         }
-        [HttpPost]
-        public async Task<IActionResult> CreateBusiness([FromBody] BusinessDto dto)
+        [HttpPost("CreateBusiness")]
+        public async Task<IActionResult> CreateBusiness(BusinessDto dto)
         {
             await _businessService.CreateBusinessAsync(dto);
             return CreatedAtAction(nameof(GetBusiness), new { id = dto.Name }, null);
         }
-        [HttpPut("{id}")]
-        public async Task<ServiceResponse<bool>> UpdateBusiness(int id, [FromBody] BusinessDto dto)
+        [HttpPut("UpdateBusiness")]
+        public async Task<ServiceResponse<bool>> UpdateBusiness(int id,BusinessDto dto)
         {
                 var servismodel=new ServiceResponse<bool>();
             try
@@ -65,7 +65,7 @@ namespace Appointment.API.Controllers
             return servismodel;
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("DeleteBusiness")]
         public async Task<ServiceResponse<bool>> DeleteBusiness(int id)
         {
             var servismodel = new ServiceResponse<bool>();
@@ -81,6 +81,74 @@ namespace Appointment.API.Controllers
             {
                 servismodel.Success = false;
                 servismodel.Message = "Business deleted error.";
+                servismodel.Data = false;
+            }
+            return servismodel;
+        }
+        #endregion
+        #region Business Controller
+
+        [HttpGet("GetBusinessInfo")]
+        public async Task<IActionResult> GetBusinessInfo(int id)
+        {
+            var business = await _businessInfoService.GetBusinessInfoByIdAsync(id);
+            return Ok(business);
+        }
+        [HttpPost("CreateBusinessInfo")]
+        public async Task<ServiceResponse<BusinessInfoDTO>> CreateBusinessInfo(BusinessInfoDTO dto)
+        {
+            var servismodel = new ServiceResponse<BusinessInfoDTO>();
+            try
+            {
+                var dtos = await _businessInfoService.CreateBusinessInfoAsync(dto);
+                servismodel.Success = true;
+                servismodel.Data=dtos;
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
+           
+            return servismodel;
+        }
+        [HttpPut("UpdateBusinessInfo")]
+        public async Task<ServiceResponse<BusinessInfoDTO>> UpdateBusinessInfo(int id, BusinessInfoDTO dto)
+        {
+            var servismodel = new ServiceResponse<BusinessInfoDTO>();
+            try
+            {
+               var dtos= await _businessInfoService.UpdateBusinessInfoAsync(id, dto);
+                servismodel.Success = true;
+                servismodel.Message = "Business Info updated successfully.";
+                servismodel.Data = dtos;
+                return servismodel;
+            }
+            catch (Exception ex)
+            {
+                servismodel.Success = false;
+                servismodel.Message = "Business Info updated error.";
+                servismodel.Data = null;
+            }
+            return servismodel;
+        }
+
+        [HttpDelete("DeleteBusinessInfo")]
+        public async Task<ServiceResponse<bool>> DeleteBusinessInfo(int id)
+        {
+            var servismodel = new ServiceResponse<bool>();
+            try
+            {
+                await _businessInfoService.DeleteBusinessInfosync(id);
+                servismodel.Success = true;
+                servismodel.Message = "Business Info deleted successfully.";
+                servismodel.Data = true;
+                return servismodel;
+            }
+            catch (Exception ex)
+            {
+                servismodel.Success = false;
+                servismodel.Message = "Business Info deleted error.";
                 servismodel.Data = false;
             }
             return servismodel;

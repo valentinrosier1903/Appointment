@@ -11,8 +11,8 @@ namespace Appointment.Service.Interfaces
     {
         Task<BusinessInfoDTO> GetBusinessInfoByIdAsync(int id);
         Task<List<BusinessInfoDTO>> GetAllBusinessInfoAsync();
-        Task CreateBusinessInfoAsync(BusinessInfoDTO dto);
-        Task UpdateBusinessInfoAsync(int id, BusinessInfoDTO dto);
+        Task<BusinessInfoDTO> CreateBusinessInfoAsync(BusinessInfoDTO dto);
+        Task<BusinessInfoDTO> UpdateBusinessInfoAsync(int id, BusinessInfoDTO dto);
         Task DeleteBusinessInfosync(int id);
     }
 }

@@ -22,10 +22,11 @@ namespace Appointment.Service.Implementations
             _businessInfoRepository = businessInfoRepository;
         }
 
-        public async Task CreateBusinessInfoAsync(BusinessInfoDTO dto)
+        public async Task<BusinessInfoDTO> CreateBusinessInfoAsync(BusinessInfoDTO dto)
         {
             var business = BusinessInfoMapper.ToModel(dto);
-            await _businessInfoRepository.AddAsync(business);
+            business = await _businessInfoRepository.AddAsync(business);
+            return BusinessInfoMapper.ToDto(business);
         }
 
         public async Task DeleteBusinessInfosync(int id)
@@ -52,7 +53,7 @@ namespace Appointment.Service.Implementations
             return BusinessInfoMapper.ToDto(businessinfo);
         }
 
-        public async Task UpdateBusinessInfoAsync(int id, BusinessInfoDTO dto)
+        public async Task<BusinessInfoDTO> UpdateBusinessInfoAsync(int id, BusinessInfoDTO dto)
         {
             var businessinfo = await _businessInfoRepository.GetByIdAsync(id);
             if (businessinfo == null)
@@ -60,7 +61,8 @@ namespace Appointment.Service.Implementations
             businessinfo = BusinessInfoMapper.ToModel(dto);
 
             //business.UpdateInfo(dto.Name, dto.Sector);
-            await _businessInfoRepository.UpdateAsync(businessinfo);
+            var dtos = await _businessInfoRepository.UpdateAsync(businessinfo);
+            return BusinessInfoMapper.ToDto(dtos);
         }
     }
 }
