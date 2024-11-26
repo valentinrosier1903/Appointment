@@ -21,10 +21,11 @@ namespace Appointment.Service.Implementations
             _customerRepository = customerRepository;
         }
 
-        public async Task CreateCustomerAsync(CustomerDTO dto)
+        public async Task<CustomerDTO> CreateCustomerAsync(CustomerDTO dto)
         {
             var customer = CustomerMapper.ToModel(dto);
-            await _customerRepository.AddAsync(customer);
+            customer= await _customerRepository.AddAsync(customer);
+            return CustomerMapper.ToDto(customer);
         }
 
         public async Task DeleteCustomerAsync(int id)
@@ -51,7 +52,7 @@ namespace Appointment.Service.Implementations
             return CustomerMapper.ToDto(customer);
         }
 
-        public async Task UpdateCustomerAsync(int id, CustomerDTO dto)
+        public async Task<CustomerDTO> UpdateCustomerAsync(int id, CustomerDTO dto)
         {
             var customer = await _customerRepository.GetByIdAsync(id);
             if (customer == null)
@@ -59,7 +60,12 @@ namespace Appointment.Service.Implementations
             customer = CustomerMapper.ToModel(dto);
 
             //business.UpdateInfo(dto.Name, dto.Sector);
-            await _customerRepository.UpdateAsync(customer);
+          return CustomerMapper.ToDto(await _customerRepository.UpdateAsync(customer));
+        }
+
+        Task<CustomerDTO> ICustomerService.UpdateCustomerAsync(int id, CustomerDTO dto)
+        {
+            throw new NotImplementedException();
         }
     }
 }

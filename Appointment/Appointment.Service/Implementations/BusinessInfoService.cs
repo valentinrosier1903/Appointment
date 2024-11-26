@@ -46,11 +46,11 @@ namespace Appointment.Service.Implementations
 
         public async Task<BusinessInfoDTO> GetBusinessInfoByIdAsync(int id)
         {
-            var businessinfo = await _businessInfoRepository.GetByIdAsync(id);
+            var businessinfo = await _businessInfoRepository.GetByFilterAsync(s=>s.BusinessId==id);
             if (businessinfo == null)
                 throw new NotFoundException($"Business info with ID {id} not found.");
 
-            return BusinessInfoMapper.ToDto(businessinfo);
+            return BusinessInfoMapper.ToDto(businessinfo.FirstOrDefault());
         }
 
         public async Task<BusinessInfoDTO> UpdateBusinessInfoAsync(int id, BusinessInfoDTO dto)
@@ -64,5 +64,6 @@ namespace Appointment.Service.Implementations
             var dtos = await _businessInfoRepository.UpdateAsync(businessinfo);
             return BusinessInfoMapper.ToDto(dtos);
         }
+
     }
 }

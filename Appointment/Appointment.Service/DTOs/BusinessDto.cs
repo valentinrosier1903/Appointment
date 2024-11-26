@@ -80,14 +80,4 @@ namespace Appointment.Service.DTOs
         public TimeSpan SundayEndHour { get; set; }
         public bool SundayActive { get; set; }
     }
-    public class CreateBusinessDto
-    {
-        public string Name { get; set; }
-        public string Sector { get; set; }
-    }
-    public class UpdateBusinessDto
-    {
-        public string Name { get; set; }
-        public string Sector { get; set; }
-    }
 }

@@ -28,5 +28,7 @@ namespace Appointment.Core.Aggregates.Employee
         public string Company { get; set; }
         public string CompanyPhone { get; set; }
         public string ProfileImagePath { get; set; }
+        public EmployeePermission EmployeePermission { get; set; }
+        public EmployeesService EmployeesService { get; set; }
     }
 }

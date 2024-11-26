@@ -19,10 +19,11 @@ namespace Appointment.Data.Repositories
         {
             _context = context;
         }
-        public async Task AddAsync(Customer customer)
+        public async Task<Customer> AddAsync(Customer customer)
         {
             await _context.Customers.AddAsync(customer);
             await _context.SaveChangesAsync();
+            return customer;
         }
 
         public async Task DeleteAsync(Customer customer)
@@ -36,16 +37,22 @@ namespace Appointment.Data.Repositories
             return await _context.Customers.ToListAsync();
         }
 
+        public Task<List<Customer>> GetByFilterAsync(Func<Customer, bool> filter)
+        {
+            throw new NotImplementedException();
+        }
+
         public async Task<Customer> GetByIdAsync(int id)
         {
             return await _context.Customers
             .FirstOrDefaultAsync(b => b.No == id);
         }
 
-        public async Task UpdateAsync(Customer customer)
+        public async Task<Customer> UpdateAsync(Customer customer)
         {
             _context.Customers.Update(customer);
             await _context.SaveChangesAsync();
+            return customer;
         }
     }
 }

@@ -86,74 +86,7 @@ namespace Appointment.API.Controllers
             return servismodel;
         }
         #endregion
-        #region Business Controller
-
-        [HttpGet("GetBusinessInfo")]
-        public async Task<IActionResult> GetBusinessInfo(int id)
-        {
-            var business = await _businessInfoService.GetBusinessInfoByIdAsync(id);
-            return Ok(business);
-        }
-        [HttpPost("CreateBusinessInfo")]
-        public async Task<ServiceResponse<BusinessInfoDTO>> CreateBusinessInfo(BusinessInfoDTO dto)
-        {
-            var servismodel = new ServiceResponse<BusinessInfoDTO>();
-            try
-            {
-                var dtos = await _businessInfoService.CreateBusinessInfoAsync(dto);
-                servismodel.Success = true;
-                servismodel.Data=dtos;
-            }
-            catch (Exception)
-            {
-
-                throw;
-            }
-           
-            return servismodel;
-        }
-        [HttpPut("UpdateBusinessInfo")]
-        public async Task<ServiceResponse<BusinessInfoDTO>> UpdateBusinessInfo(int id, BusinessInfoDTO dto)
-        {
-            var servismodel = new ServiceResponse<BusinessInfoDTO>();
-            try
-            {
-               var dtos= await _businessInfoService.UpdateBusinessInfoAsync(id, dto);
-                servismodel.Success = true;
-                servismodel.Message = "Business Info updated successfully.";
-                servismodel.Data = dtos;
-                return servismodel;
-            }
-            catch (Exception ex)
-            {
-                servismodel.Success = false;
-                servismodel.Message = "Business Info updated error.";
-                servismodel.Data = null;
-            }
-            return servismodel;
-        }
-
-        [HttpDelete("DeleteBusinessInfo")]
-        public async Task<ServiceResponse<bool>> DeleteBusinessInfo(int id)
-        {
-            var servismodel = new ServiceResponse<bool>();
-            try
-            {
-                await _businessInfoService.DeleteBusinessInfosync(id);
-                servismodel.Success = true;
-                servismodel.Message = "Business Info deleted successfully.";
-                servismodel.Data = true;
-                return servismodel;
-            }
-            catch (Exception ex)
-            {
-                servismodel.Success = false;
-                servismodel.Message = "Business Info deleted error.";
-                servismodel.Data = false;
-            }
-            return servismodel;
-        }
-        #endregion
+        
     }
 
 }

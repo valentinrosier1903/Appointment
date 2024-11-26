@@ -20,9 +20,7 @@ namespace Appointment.Core.Aggregates.Business
         public BusinessInfo BusinessInfo { get; set; }
         public BusinessSector BusinessSectors { get; set; }
         public BusinessWorkDateHour BusinessWorkDateHour { get; set; }
-        public void AddService(BusinessService service)
-        {
-            BusinessServices.Add(service);
-        }
+        public List<Employee.Employee> Employees { get; set; }
+ 
     }
 }

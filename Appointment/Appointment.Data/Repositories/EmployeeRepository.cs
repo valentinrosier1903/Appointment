@@ -20,10 +20,11 @@ namespace Appointment.Data.Repositories
         {
             _context = context;
         }
-        public async Task AddAsync(Employee employee)
+        public async Task<Employee> AddAsync(Employee employee)
         {
             await _context.Employees.AddAsync(employee);
             await _context.SaveChangesAsync();
+            return employee;
         }
 
         public async Task DeleteAsync(Employee employee)
@@ -43,10 +44,11 @@ namespace Appointment.Data.Repositories
             .FirstOrDefaultAsync(b => b.No == id);
         }
 
-        public async Task UpdateAsync(Employee employee)
+        public async Task<Employee> UpdateAsync(Employee employee)
         {
             _context.Employees.Update(employee);
             await _context.SaveChangesAsync();
+            return employee;
         }
     }
 }

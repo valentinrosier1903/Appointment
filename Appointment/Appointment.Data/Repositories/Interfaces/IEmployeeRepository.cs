@@ -10,8 +10,8 @@ namespace Appointment.Data.Repositories.Interfaces
     {
         Task<T> GetByIdAsync(int id);
         Task<List<T>> GetAllAsync();
-        Task AddAsync(T employee);
-        Task UpdateAsync(T employee);
+        Task<T> AddAsync(T employee);
+        Task<T> UpdateAsync(T employee);
         Task DeleteAsync(T employee);
     }
 }

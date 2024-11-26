@@ -11,8 +11,8 @@ namespace Appointment.Service.Interfaces
     {
         Task<CustomerDTO> GetCustomerByIdAsync(int id);
         Task<List<CustomerDTO>> GetAllCustomersAsync();
-        Task CreateCustomerAsync(CustomerDTO dto);
-        Task UpdateCustomerAsync(int id, CustomerDTO dto);
+        Task<CustomerDTO> CreateCustomerAsync(CustomerDTO dto);
+        Task<CustomerDTO> UpdateCustomerAsync(int id, CustomerDTO dto);
         Task DeleteCustomerAsync(int id);
     }
 }

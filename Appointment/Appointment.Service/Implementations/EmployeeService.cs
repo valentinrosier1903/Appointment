@@ -5,6 +5,7 @@ using Appointment.Service.DTOs;
 using Appointment.Service.Exceptions;
 using Appointment.Service.Interfaces;
 using Appointment.Service.Mappers;
+using MongoDB.Driver.Core.Operations;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace Appointment.Service.Implementations
 {
-    public class EmployeeService: IEmployeeService
+    public class EmployeeService : IEmployeeService
     {
         private readonly IEmployeeRepository<Employee> _employeeRepository;
         public EmployeeService(IEmployeeRepository<Employee> employeeRepository)
@@ -21,10 +22,11 @@ namespace Appointment.Service.Implementations
             _employeeRepository = employeeRepository;
         }
 
-        public async Task CreateEmployeeAsync(EmployeeDTO dto)
+        public async Task<EmployeeDTO> CreateEmployeeAsync(EmployeeDTO dto)
         {
             var employee = EmployeeMapper.ToModel(dto);
-            await _employeeRepository.AddAsync(employee);
+            employee = await _employeeRepository.AddAsync(employee);
+            return EmployeeMapper.ToDto(employee);
         }
 
         public async Task DeleteEmployeeAsync(int id)
@@ -51,7 +53,7 @@ namespace Appointment.Service.Implementations
             return EmployeeMapper.ToDto(employee);
         }
 
-        public async Task UpdateEmployeeAsync(int id, EmployeeDTO dto)
+        public async Task<EmployeeDTO> UpdateEmployeeAsync(int id, EmployeeDTO dto)
         {
             var employee = await _employeeRepository.GetByIdAsync(id);
             if (employee == null)
@@ -59,7 +61,7 @@ namespace Appointment.Service.Implementations
             employee = EmployeeMapper.ToModel(dto);
 
             //business.UpdateInfo(dt.Name, dto.Sector);
-            await _employeeRepository.UpdateAsync(employee);
+            return EmployeeMapper.ToDto(await _employeeRepository.UpdateAsync(employee));
         }
     }
 }

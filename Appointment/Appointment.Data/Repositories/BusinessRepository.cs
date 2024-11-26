@@ -36,6 +36,9 @@ namespace Appointment.Data.Repositories
             return await _context.Businesses
                      .Include(b => b.BusinessInfo)
                      .Include(b => b.BusinessServices)
+                     .Include(b =>b.BusinessWorkDateHour)
+                     .Include(b=>b.BusinessSector)
+                     .Include(b=>b.Employees)
                      .ToListAsync();
             //return await _context.Businesses.ToListAsync();
         }
