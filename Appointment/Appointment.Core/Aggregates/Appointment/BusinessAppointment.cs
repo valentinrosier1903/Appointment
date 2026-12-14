@@ -1,23 +1,28 @@
-﻿using Appointment.Core.ValueObject;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Appointment.Core.Aggregates.Business;
+using Appointment.Core.Common;
 
 namespace Appointment.Core.Aggregates.Appointment
 {
     public class BusinessAppointment : Entity
     {
         public int BusinessId { get; set; }
-        public int EmployeeId { get; set; }
+        public int? EmployeeId { get; set; }
         public int CustomerId { get; set; }
         public int BusinessServiceId { get; set; }
-        public DateTime AppointmentDate { get; set; }
-        public TimeSpan StartHour { get; set; }
-        public TimeSpan EndHour { get; set; }
-        public string Notes { get; set; }
-        public bool IfApproval { get; set; }
-        public bool IsDeleted { get; set; }
+        public DateOnly AppointmentDate { get; set; }
+        public TimeOnly StartHour { get; set; }
+        public TimeOnly EndHour { get; set; }
+        public string? Notes { get; set; }
+        public decimal Price { get; set; }
+        public AppointmentStatus Status { get; set; } = AppointmentStatus.Pending;
+
+        public Business.Business? Business { get; set; }
+        public Employee.Employee? Employee { get; set; }
+        public Customer.Customer? Customer { get; set; }
+        public BusinessService? BusinessService { get; set; }
+
+        public bool IsActive => Status is AppointmentStatus.Pending or AppointmentStatus.Approved;
+
+        public bool Overlaps(TimeOnly start, TimeOnly end) => StartHour < end && start < EndHour;
     }
 }

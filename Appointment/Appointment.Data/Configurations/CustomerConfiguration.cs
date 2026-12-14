@@ -1,11 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Appointment.Core.Aggregates.Customer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Appointment.Data.Configurations
 {
@@ -14,11 +9,11 @@ namespace Appointment.Data.Configurations
         public void Configure(EntityTypeBuilder<Customer> builder)
         {
             builder.HasKey(b => b.No);
-            builder.Property(b => b.Name)
-                   .IsRequired();
-
-
-            // Diğer ayarlar burada yapılabilir
+            builder.Property(b => b.Name).IsRequired().HasMaxLength(200);
+            builder.Property(b => b.Email).IsRequired().HasMaxLength(200);
+            builder.HasIndex(b => b.Email).IsUnique();
+            builder.Property(b => b.MobileNo).HasMaxLength(32);
+            builder.Property(b => b.PasswordHash).IsRequired();
         }
     }
 }

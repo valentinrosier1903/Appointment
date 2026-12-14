@@ -1,0 +1,116 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Appointment.Service.DTOs
+{
+    public class BusinessSummaryDto
+    {
+        public int No { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public int BusinessSectorId { get; set; }
+        public string? SectorName { get; set; }
+        public string? City { get; set; }
+        public string? Address { get; set; }
+        public string? LogoPath { get; set; }
+        public int ServiceCount { get; set; }
+        public decimal? MinPrice { get; set; }
+    }
+
+    public class BusinessDetailDto
+    {
+        public int No { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public int BusinessSectorId { get; set; }
+        public string? SectorName { get; set; }
+        public string Mail { get; set; } = string.Empty;
+        public string PhoneCountryCode { get; set; } = string.Empty;
+        public string PhoneNumber { get; set; } = string.Empty;
+        public string AuthorisedName { get; set; } = string.Empty;
+        public BusinessInfoDto Info { get; set; } = new();
+        public List<BusinessServiceDto> Services { get; set; } = new();
+        public List<WorkHourDto> WorkHours { get; set; } = new();
+        public List<EmployeeSummaryDto> Employees { get; set; } = new();
+    }
+
+    public class UpdateBusinessRequest
+    {
+        [Required(ErrorMessage = "İşletme adı zorunludur."), MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Sektör seçiniz.")]
+        public int BusinessSectorId { get; set; }
+
+        [MaxLength(8)]
+        public string PhoneCountryCode { get; set; } = "+90";
+
+        [Required(ErrorMessage = "Telefon zorunludur."), MaxLength(32)]
+        public string PhoneNumber { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Yetkili adı zorunludur."), MaxLength(200)]
+        public string AuthorisedName { get; set; } = string.Empty;
+    }
+
+    public class BusinessInfoDto
+    {
+        [MaxLength(500)] public string? Address { get; set; }
+        [MaxLength(100)] public string? City { get; set; }
+        [MaxLength(100)] public string? Region { get; set; }
+        [MaxLength(100)] public string? Country { get; set; }
+        [MaxLength(20)] public string? PostalCode { get; set; }
+        [MaxLength(1000)] public string? Notes { get; set; }
+        [MaxLength(200)] public string? Company { get; set; }
+        [MaxLength(32)] public string? CompanyPhone { get; set; }
+        [MaxLength(32)] public string? Latitude { get; set; }
+        [MaxLength(32)] public string? Longitude { get; set; }
+        [MaxLength(500)] public string? LogoPath { get; set; }
+    }
+
+    public class BusinessSearchQuery
+    {
+        public string? Search { get; set; }
+        public int? SectorId { get; set; }
+        public string? City { get; set; }
+    }
+
+    public class BusinessSectorDto
+    {
+        public int No { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+    }
+
+    public class BusinessServiceDto
+    {
+        public int No { get; set; }
+        public int BusinessId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public decimal Price { get; set; }
+        public int Duration { get; set; }
+        public int Order { get; set; }
+    }
+
+    public class SaveBusinessServiceRequest
+    {
+        [Required(ErrorMessage = "Hizmet adı zorunludur."), MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [MaxLength(1000)]
+        public string? Description { get; set; }
+
+        [Range(0, 1_000_000, ErrorMessage = "Geçerli bir fiyat giriniz.")]
+        public decimal Price { get; set; }
+
+        [Range(5, 600, ErrorMessage = "Süre 5 ile 600 dakika arasında olmalıdır.")]
+        public int Duration { get; set; }
+
+        public int Order { get; set; }
+    }
+
+    public class WorkHourDto
+    {
+        public DayOfWeek DayOfWeek { get; set; }
+        public TimeOnly StartHour { get; set; }
+        public TimeOnly EndHour { get; set; }
+        public bool IsActive { get; set; }
+    }
+}

@@ -11,6 +11,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Appointment.Service", "Appo
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Appointment.API", "Appointment.API\Appointment.API.csproj", "{1E6EDBCD-8018-48FA-B8BE-9129098F618D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Appointment.Tests", "Appointment.Tests\Appointment.Tests.csproj", "{49AD9ACF-3026-4125-8086-3891577462E0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{1E6EDBCD-8018-48FA-B8BE-9129098F618D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1E6EDBCD-8018-48FA-B8BE-9129098F618D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1E6EDBCD-8018-48FA-B8BE-9129098F618D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{49AD9ACF-3026-4125-8086-3891577462E0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{49AD9ACF-3026-4125-8086-3891577462E0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{49AD9ACF-3026-4125-8086-3891577462E0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{49AD9ACF-3026-4125-8086-3891577462E0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,20 +1,15 @@
-﻿using Appointment.Core.ValueObject;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Appointment.Core.Common;
 
 namespace Appointment.Core.Aggregates.Business
 {
-    public class BusinessService : Entity
+    public class BusinessService : Entity, ISoftDeletable
     {
         public int BusinessId { get; set; }
-        public string Name { get; set; }//Başlık
-        public string Description { get; set; }//Açıklama
+        public string Name { get; set; } = string.Empty; // Başlık
+        public string? Description { get; set; }          // Açıklama
         public decimal Price { get; set; }
-        public int Duration { get; set; }
-        public int Order { get; set; }//Randevu Sayfasında görünecek sıra
+        public int Duration { get; set; }                 // Dakika
+        public int Order { get; set; }                    // Randevu sayfasında görünecek sıra
         public bool IsDeleted { get; set; }
     }
 }

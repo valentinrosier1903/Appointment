@@ -1,57 +1,139 @@
-using Appointment.Data.Context;
-using Appointment.Data.Repositories.Interfaces;
-using Appointment.Data.Repositories;
-using Microsoft.Extensions.Configuration;
-using Microsoft.EntityFrameworkCore;
-using Appointment.Data.Models;
-using Appointment.Service.Interfaces;
-using Appointment.Core.Aggregates.Business;
-using Appointment.Core.Aggregates.Customer;
-using Appointment.Core.Aggregates.Employee;
-using Appointment.Core.Aggregates.Appointment;
-using Appointment.Service.Implementations;
+using System.Text;
+using System.Text.Json.Serialization;
+using Appointment.API.Infrastructure;
+using Appointment.API.Models;
+using Appointment.Service;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+var configuration = builder.Configuration;
 
-// Add services to the container.
+// Veritabanı ve servis katmanı
+builder.Services.AddDatabase(configuration);
+builder.Services.AddServiceLayer();
+builder.Services.Configure<AppointmentOptions>(configuration.GetSection(AppointmentOptions.SectionName));
 
-builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+// JWT
+var jwtSection = configuration.GetSection(JwtOptions.SectionName);
+builder.Services.Configure<JwtOptions>(jwtSection);
+var jwt = jwtSection.Get<JwtOptions>() ?? new JwtOptions();
+if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
+    throw new InvalidOperationException("Jwt:Key en az 32 karakter olmalıdır (ortam değişkeni: Jwt__Key).");
+
+builder.Services.AddSingleton<ITokenService, TokenService>();
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = System.Security.Claims.ClaimTypes.Name,
+            RoleClaimType = System.Security.Claims.ClaimTypes.Role
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(ServiceResponse<object>.Fail("Oturum açmanız gerekiyor."));
+            },
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(ServiceResponse<object>.Fail("Bu işlem için yetkiniz yok."));
+            }
+        };
+    });
+builder.Services.AddAuthorization();
+
+// Mobil uygulama ve web istemcileri için CORS
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+{
+    var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+    if (origins.Length == 0 || origins.Contains("*"))
+        policy.AllowAnyOrigin();
+    else
+        policy.WithOrigins(origins);
+    policy.AllowAnyHeader().AllowAnyMethod();
+}));
+
+builder.Services.AddRouting(options => options.LowercaseUrls = true);
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Model doğrulama hataları da ServiceResponse zarfında dönsün.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState
+                .Where(e => e.Value?.Errors.Count > 0)
+                .ToDictionary(
+                    e => string.IsNullOrEmpty(e.Key) ? "request" : char.ToLowerInvariant(e.Key[0]) + e.Key[1..],
+                    e => e.Value!.Errors.Select(x => string.IsNullOrEmpty(x.ErrorMessage) ? "Geçersiz değer." : x.ErrorMessage).ToArray());
+            var first = errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Geçersiz istek.";
+            return new BadRequestObjectResult(ServiceResponse<object>.Fail(first, errors));
+        };
+    });
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Appo", Version = "v1" });
+    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Appointment API", Version = "v1" });
+    c.MapType<TimeOnly>(() => new OpenApiSchema { Type = "string", Example = new Microsoft.OpenApi.Any.OpenApiString("09:30:00") });
+    c.MapType<DateOnly>(() => new OpenApiSchema { Type = "string", Format = "date" });
+    var bearer = new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Login yanıtındaki token'ı girin.",
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+    };
+    c.AddSecurityDefinition("Bearer", bearer);
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = Array.Empty<string>() });
+    var xml = Path.Combine(AppContext.BaseDirectory, "Appointment.API.xml");
+    if (File.Exists(xml)) c.IncludeXmlComments(xml);
 });
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-app.UseSwagger();
-app.UseSwaggerUI(c =>
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+if (app.Environment.IsDevelopment() || configuration.GetValue("Swagger:Enabled", false))
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Swagger");
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Appointment API v1"));
+}
 
-//builder.Services.AddDbContext<AppDbContext>(options =>
-//    options.UseSqlServer(AppConfig.SqlConnString));
-
-//builder.Services.AddScoped<IBusinessRepository<Business>, BusinessRepository>();
-//builder.Services.AddScoped<IBusinessRepository<BusinessSector>, BusinessSectorRepository>();
-//builder.Services.AddScoped<IBusinessRepository<BusinessInfo>, BusinessInfoRepository>();
-//builder.Services.AddScoped<IBusinessRepository<BusinessService>, BusinessServiceRepository>();
-//builder.Services.AddScoped<IBusinessRepository<BusinessWorkDateHour>, BusinessWorkDateHourRepository>();
-//builder.Services.AddScoped<ICustomerRepository<Customer>, CustomerRepository>();
-//builder.Services.AddScoped<IEmployeeRepository<Employee>, EmployeeRepository>();
-//builder.Services.AddScoped<IAppointmentRepository<BusinessAppointment>, AppointmentRepository>();
-//builder.Services.AddScoped<IBusinessServices, BusinessServices>();
-//builder.Services.AddScoped<ICustomerService, CustomerService>();
-//builder.Services.AddScoped<IEmployeeService, EmployeeService>();
-//builder.Services.AddScoped<IAppointmentService, AppointmentService>();
-//app.UseHttpsRedirection();
-
+app.UseCors();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
 
+await app.InitializeDatabaseAsync();
 app.Run();
+
+// WebApplicationFactory ile entegrasyon testleri için
+public partial class Program { }

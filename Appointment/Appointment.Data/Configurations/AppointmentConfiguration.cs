@@ -1,11 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Appointment.Core.Aggregates.Appointment;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Appointment.Data.Configurations
 {
@@ -14,9 +9,18 @@ namespace Appointment.Data.Configurations
         public void Configure(EntityTypeBuilder<BusinessAppointment> builder)
         {
             builder.HasKey(b => b.No);
+            builder.Property(b => b.Price).HasPrecision(18, 2);
+            builder.Property(b => b.Notes).HasMaxLength(1000);
+            builder.Ignore(b => b.IsActive);
 
+            builder.HasIndex(b => new { b.BusinessId, b.AppointmentDate });
+            builder.HasIndex(b => b.CustomerId);
 
-            // Diğer ayarlar burada yapılabilir
+            // SQL Server birden fazla cascade yolu kabul etmediğinden ilişkiler NoAction.
+            builder.HasOne(b => b.Business).WithMany().HasForeignKey(b => b.BusinessId).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(b => b.Employee).WithMany().HasForeignKey(b => b.EmployeeId).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(b => b.Customer).WithMany().HasForeignKey(b => b.CustomerId).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(b => b.BusinessService).WithMany().HasForeignKey(b => b.BusinessServiceId).OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

@@ -1,0 +1,91 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Appointment.Service.DTOs
+{
+    public class EmployeePermissionDto
+    {
+        public bool GainSee { get; set; }
+        public bool AppointmentsSee { get; set; }
+        public bool AddedCustomer { get; set; }
+    }
+
+    public class EmployeeSummaryDto
+    {
+        public int No { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string? ProfileImagePath { get; set; }
+        /// <summary>Boşsa tüm hizmetleri verebilir.</summary>
+        public List<int> ServiceIds { get; set; } = new();
+    }
+
+    public class EmployeeDto
+    {
+        public int No { get; set; }
+        public int BusinessId { get; set; }
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string FullName { get; set; } = string.Empty;
+        public string? MobileNo { get; set; }
+        public string? Email { get; set; }
+        public string? Phone { get; set; }
+        public string? Address { get; set; }
+        public string? City { get; set; }
+        public string? Notes { get; set; }
+        public string? ProfileImagePath { get; set; }
+        public List<int> ServiceIds { get; set; } = new();
+        public EmployeePermissionDto Permission { get; set; } = new();
+    }
+
+    public class SaveEmployeeRequest
+    {
+        [Required(ErrorMessage = "Ad zorunludur."), MaxLength(100)]
+        public string FirstName { get; set; } = string.Empty;
+
+        [MaxLength(100)] public string LastName { get; set; } = string.Empty;
+        [MaxLength(32)] public string? MobileNo { get; set; }
+        [EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(200)] public string? Email { get; set; }
+        [MaxLength(32)] public string? Phone { get; set; }
+        [MaxLength(500)] public string? Address { get; set; }
+        [MaxLength(100)] public string? City { get; set; }
+        [MaxLength(1000)] public string? Notes { get; set; }
+        [MaxLength(500)] public string? ProfileImagePath { get; set; }
+        public List<int> ServiceIds { get; set; } = new();
+        public EmployeePermissionDto Permission { get; set; } = new();
+    }
+
+    public class CustomerDto
+    {
+        public int No { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string MobileNo { get; set; } = string.Empty;
+        public string? Address { get; set; }
+        public string? Phone { get; set; }
+        public string? City { get; set; }
+        public string? Region { get; set; }
+        public string? Country { get; set; }
+        public string? PostalCode { get; set; }
+        public string? Notes { get; set; }
+        public string? Company { get; set; }
+        public string? CompanyPhone { get; set; }
+    }
+
+    public class UpdateCustomerRequest
+    {
+        [Required(ErrorMessage = "Ad soyad zorunludur."), MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Telefon zorunludur."), MaxLength(32)]
+        public string MobileNo { get; set; } = string.Empty;
+
+        [MaxLength(500)] public string? Address { get; set; }
+        [MaxLength(32)] public string? Phone { get; set; }
+        [MaxLength(100)] public string? City { get; set; }
+        [MaxLength(100)] public string? Region { get; set; }
+        [MaxLength(100)] public string? Country { get; set; }
+        [MaxLength(20)] public string? PostalCode { get; set; }
+        [MaxLength(1000)] public string? Notes { get; set; }
+        [MaxLength(200)] public string? Company { get; set; }
+        [MaxLength(32)] public string? CompanyPhone { get; set; }
+    }
+}
