@@ -65,6 +65,8 @@ Tüm yanıtlar `{ success, message, data, errors }` zarfındadır. Korumalı end
 
 ## 2. Mobil uygulamayı çalıştırma
 
+Gereksinim: **Node.js 22.13 veya üstü** (Expo SDK 58). Windows PowerShell 5'te `&&` çalışmaz; komutları ayrı satırlarda çalıştırın.
+
 ```bash
 cd mobile && npm install
 ```
