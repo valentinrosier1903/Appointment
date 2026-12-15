@@ -286,3 +286,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+
+# Yerel yedek ve test hesap dosyalari
+*.yedek.json
+test-hesaplari*.md
