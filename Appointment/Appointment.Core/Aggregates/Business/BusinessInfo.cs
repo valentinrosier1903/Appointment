@@ -13,8 +13,8 @@ namespace Appointment.Core.Aggregates.Business
         public string? Notes { get; set; }
         public string? Company { get; set; }
         public string? CompanyPhone { get; set; }
-        public string? Latitude { get; set; }
-        public string? Longitude { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
         public string? LogoPath { get; set; }
     }
 }

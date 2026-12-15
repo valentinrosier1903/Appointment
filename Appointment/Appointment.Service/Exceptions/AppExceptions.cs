@@ -18,6 +18,12 @@ namespace Appointment.Service.Exceptions
         public ForbiddenException(string message) : base(message) { }
     }
 
+    /// <summary>Özellik sunucuda henüz yapılandırılmamış (HTTP 501).</summary>
+    public class NotConfiguredException : Exception
+    {
+        public NotConfiguredException(string message) : base(message) { }
+    }
+
     /// <summary>Hatalı giriş bilgisi (HTTP 401).</summary>
     public class InvalidCredentialsException : Exception
     {

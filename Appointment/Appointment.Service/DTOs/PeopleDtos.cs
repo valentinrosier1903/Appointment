@@ -58,7 +58,9 @@ namespace Appointment.Service.DTOs
         public int No { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string PhoneCountryCode { get; set; } = "+90";
         public string MobileNo { get; set; } = string.Empty;
+        public int? LinkedBusinessId { get; set; }
         public string? Address { get; set; }
         public string? Phone { get; set; }
         public string? City { get; set; }
@@ -75,7 +77,10 @@ namespace Appointment.Service.DTOs
         [Required(ErrorMessage = "Ad soyad zorunludur."), MaxLength(200)]
         public string Name { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Telefon zorunludur."), MaxLength(32)]
+        [MaxLength(8)]
+        public string PhoneCountryCode { get; set; } = "+90";
+
+        [Required(ErrorMessage = "Telefon zorunludur."), RegularExpression(@"^\d{6,15}$", ErrorMessage = "Geçerli bir telefon numarası giriniz.")]
         public string MobileNo { get; set; } = string.Empty;
 
         [MaxLength(500)] public string? Address { get; set; }

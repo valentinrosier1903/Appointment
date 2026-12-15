@@ -1,4 +1,6 @@
+using Appointment.API.Infrastructure;
 using Appointment.API.Models;
+using Appointment.Core.Common;
 using Appointment.Service.DTOs;
 using Appointment.Service.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -21,15 +23,21 @@ namespace Appointment.API.Controllers
             _availabilityService = availabilityService;
         }
 
-        /// <summary>İşletme arama. search: işletme veya hizmet adı.</summary>
+        /// <summary>Token bir müşteriye aitse No'su; favori bilgisini doldurmak için.</summary>
+        private int? CustomerId => User.IsInRole(UserRoles.Customer) ? User.GetUserId() : null;
+
+        /// <summary>
+        /// İşletme arama. search: işletme veya hizmet adı. latitude/longitude verilirse mesafeye göre sıralanır,
+        /// radiusKm ile birlikte "yakınımdakiler" olarak çalışır (harita ekranı).
+        /// </summary>
         [HttpGet]
         public async Task<ServiceResponse<List<BusinessSummaryDto>>> Search([FromQuery] BusinessSearchQuery query) =>
-            ServiceResponse<List<BusinessSummaryDto>>.Ok(await _businessService.SearchAsync(query));
+            ServiceResponse<List<BusinessSummaryDto>>.Ok(await _businessService.SearchAsync(query, CustomerId));
 
         /// <summary>İşletme detayı: bilgiler, hizmetler, çalışma saatleri ve çalışanlar.</summary>
         [HttpGet("{id:int}")]
         public async Task<ServiceResponse<BusinessDetailDto>> Get(int id) =>
-            ServiceResponse<BusinessDetailDto>.Ok(await _businessService.GetBusinessByIdAsync(id));
+            ServiceResponse<BusinessDetailDto>.Ok(await _businessService.GetBusinessByIdAsync(id, CustomerId));
 
         [HttpGet("{id:int}/services")]
         public async Task<ServiceResponse<List<BusinessServiceDto>>> GetServices(int id) =>

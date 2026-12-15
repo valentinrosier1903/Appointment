@@ -2,6 +2,7 @@ using Appointment.Core.Aggregates.Appointment;
 using Appointment.Core.Aggregates.Business;
 using Appointment.Core.Aggregates.Customer;
 using Appointment.Core.Aggregates.Employee;
+using Appointment.Core.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace Appointment.Data.Context
@@ -19,6 +20,8 @@ namespace Appointment.Data.Context
         public DbSet<BusinessWorkDateHour> BusinessWorkDateHours => Set<BusinessWorkDateHour>();
         public DbSet<BusinessAppointment> BusinessAppointments => Set<BusinessAppointment>();
         public DbSet<Customer> Customers => Set<Customer>();
+        public DbSet<CustomerFavorite> CustomerFavorites => Set<CustomerFavorite>();
+        public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
         public DbSet<Employee> Employees => Set<Employee>();
         public DbSet<EmployeePermission> EmployeePermissions => Set<EmployeePermission>();
         public DbSet<EmployeesService> EmployeesServices => Set<EmployeesService>();

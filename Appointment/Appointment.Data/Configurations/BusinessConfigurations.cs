@@ -53,6 +53,7 @@ namespace Appointment.Data.Configurations
             builder.HasKey(b => b.No);
             builder.HasIndex(b => b.BusinessId).IsUnique();
             builder.Property(b => b.City).HasMaxLength(100);
+            builder.HasIndex(b => new { b.Latitude, b.Longitude });
         }
     }
 

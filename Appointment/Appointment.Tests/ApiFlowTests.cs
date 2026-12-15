@@ -80,7 +80,7 @@ namespace Appointment.Tests
         {
             var client = _factory.CreateClient();
             var mail = Unique("login");
-            var register = new { name = "X", businessSectorId = 2, mail, phoneNumber = "1", authorisedName = "Y", password = "secret123" };
+            var register = new { name = "X", businessSectorId = 2, mail, phoneNumber = "5320000000", authorisedName = "Y", password = "secret123" };
             Assert.Equal(HttpStatusCode.OK, (await client.PostJson("/api/auth/register/business", register)).StatusCode);
             Assert.Equal(HttpStatusCode.Conflict, (await client.PostJson("/api/auth/register/business", register)).StatusCode);
 

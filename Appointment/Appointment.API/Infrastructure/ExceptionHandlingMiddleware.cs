@@ -32,6 +32,7 @@ namespace Appointment.API.Infrastructure
                     BusinessRuleException => (StatusCodes.Status400BadRequest, ex.Message),
                     ConflictException => (StatusCodes.Status409Conflict, ex.Message),
                     ForbiddenException => (StatusCodes.Status403Forbidden, ex.Message),
+                    NotConfiguredException => (StatusCodes.Status501NotImplemented, ex.Message),
                     InvalidCredentialsException => (StatusCodes.Status401Unauthorized, ex.Message),
                     UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Oturum açmanız gerekiyor."),
                     _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata oluştu.")

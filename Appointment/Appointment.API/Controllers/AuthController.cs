@@ -44,6 +44,31 @@ namespace Appointment.API.Controllers
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
         }
 
+        /// <summary>
+        /// Rol değiştirir ve yeni rol için token döner. İşletme → müşteri moduna (ilk seferde müşteri profili
+        /// oluşturulur), bağlı müşteri profili → işletmesine geçer.
+        /// </summary>
+        [Authorize]
+        [HttpPost("switch-role")]
+        public async Task<ServiceResponse<AuthResponse>> SwitchRole()
+        {
+            var user = await _authService.SwitchRoleAsync(User.GetRole(), User.GetUserId());
+            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
+        }
+
+        /// <summary>Hangi sosyal giriş sağlayıcılarının etkin olduğunu döner.</summary>
+        [HttpGet("external/providers")]
+        public ServiceResponse<List<ExternalProviderDto>> ExternalProviders() =>
+            ServiceResponse<List<ExternalProviderDto>>.Ok(_authService.GetExternalProviders());
+
+        /// <summary>Google / Facebook / Apple ile giriş. Sağlayıcı anahtarları tanımlanana kadar 501 döner.</summary>
+        [HttpPost("external")]
+        public async Task<ServiceResponse<AuthResponse>> ExternalLogin(ExternalLoginRequest request)
+        {
+            var user = await _authService.ExternalLoginAsync(request);
+            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
+        }
+
         [Authorize]
         [HttpPost("change-password")]
         public async Task<ServiceResponse<bool>> ChangePassword(ChangePasswordRequest request)

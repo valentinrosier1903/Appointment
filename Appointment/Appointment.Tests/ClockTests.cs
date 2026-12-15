@@ -22,7 +22,7 @@ namespace Appointment.Tests
             var register = await client.PostJson("/api/auth/register/business", new
             {
                 name = "Saat Testi", businessSectorId = 2, mail = $"clock-{Guid.NewGuid():N}@test.com",
-                phoneNumber = "1", authorisedName = "Y", password = "secret123"
+                phoneNumber = "5320000000", authorisedName = "Y", password = "secret123"
             });
             var auth = (await register.ReadEnvelope<AuthResponse>()).Data!;
             client.WithToken(auth.Token);

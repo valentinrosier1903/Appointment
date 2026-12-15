@@ -15,6 +15,7 @@ var configuration = builder.Configuration;
 builder.Services.AddDatabase(configuration);
 builder.Services.AddServiceLayer();
 builder.Services.Configure<AppointmentOptions>(configuration.GetSection(AppointmentOptions.SectionName));
+builder.Services.Configure<ExternalAuthOptions>(configuration.GetSection(ExternalAuthOptions.SectionName));
 
 // JWT
 var jwtSection = configuration.GetSection(JwtOptions.SectionName);

@@ -87,7 +87,9 @@ namespace Appointment.Service.Mappers
                 Address = b.BusinessInfo?.Address,
                 LogoPath = b.BusinessInfo?.LogoPath,
                 ServiceCount = services.Count,
-                MinPrice = services.Count > 0 ? services.Min(s => s.Price) : null
+                MinPrice = services.Count > 0 ? services.Min(s => s.Price) : null,
+                Latitude = b.BusinessInfo?.Latitude,
+                Longitude = b.BusinessInfo?.Longitude
             };
         }
 
@@ -161,7 +163,9 @@ namespace Appointment.Service.Mappers
             No = c.No,
             Name = c.Name,
             Email = c.Email,
+            PhoneCountryCode = c.PhoneCountryCode,
             MobileNo = c.MobileNo,
+            LinkedBusinessId = c.LinkedBusinessId,
             Address = c.Address,
             Phone = c.Phone,
             City = c.City,
@@ -176,6 +180,7 @@ namespace Appointment.Service.Mappers
         public static void Apply(this Customer c, UpdateCustomerRequest r)
         {
             c.Name = r.Name.Trim();
+            c.PhoneCountryCode = string.IsNullOrWhiteSpace(r.PhoneCountryCode) ? "+90" : r.PhoneCountryCode.Trim();
             c.MobileNo = r.MobileNo;
             c.Address = r.Address;
             c.Phone = r.Phone;
@@ -197,7 +202,7 @@ namespace Appointment.Service.Mappers
             EmployeeName = a.Employee?.FullName,
             CustomerId = a.CustomerId,
             CustomerName = a.Customer?.Name ?? string.Empty,
-            CustomerMobileNo = a.Customer?.MobileNo,
+            CustomerMobileNo = a.Customer == null ? null : $"{a.Customer.PhoneCountryCode} {a.Customer.MobileNo}".Trim(),
             BusinessServiceId = a.BusinessServiceId,
             ServiceName = a.BusinessService?.Name ?? string.Empty,
             Price = a.Price,

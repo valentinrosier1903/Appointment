@@ -6,7 +6,14 @@ namespace Appointment.Core.Aggregates.Customer
     {
         public string Name { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string PhoneCountryCode { get; set; } = "+90";
         public string MobileNo { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Doluysa bu profil bir işletme hesabının "müşteri modu"dur; işletme sahibi
+        /// tek hesapla başka işletmelerden randevu alabilir.
+        /// </summary>
+        public int? LinkedBusinessId { get; set; }
         public string PasswordHash { get; set; } = string.Empty;
         public string? Address { get; set; }
         public string? Phone { get; set; }

@@ -18,6 +18,7 @@ namespace Appointment.Service
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IBusinessServices, BusinessServices>();
             services.AddScoped<IBusinessSectorService, BusinessSectorService>();
+            services.AddScoped<IFavoriteService, FavoriteService>();
             services.AddScoped<IBusinessServicesService, BusinessServicesService>();
             services.AddScoped<IBusinessWorkDateHourService, BusinessWorkDateHourService>();
             services.AddScoped<IEmployeeService, EmployeeService>();

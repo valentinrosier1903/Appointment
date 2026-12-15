@@ -164,14 +164,14 @@ namespace Appointment.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Latitude")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("float");
 
                     b.Property<string>("LogoPath")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Longitude")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("float");
 
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
@@ -186,6 +186,8 @@ namespace Appointment.Data.Migrations
 
                     b.HasIndex("BusinessId")
                         .IsUnique();
+
+                    b.HasIndex("Latitude", "Longitude");
 
                     b.ToTable("BusinessInfos");
                 });
@@ -389,6 +391,9 @@ namespace Appointment.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("LinkedBusinessId")
+                        .HasColumnType("int");
+
                     b.Property<string>("MobileNo")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -409,6 +414,11 @@ namespace Appointment.Data.Migrations
                     b.Property<string>("Phone")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("PhoneCountryCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
                     b.Property<string>("PostalCode")
                         .HasColumnType("nvarchar(max)");
 
@@ -420,7 +430,38 @@ namespace Appointment.Data.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("LinkedBusinessId")
+                        .IsUnique()
+                        .HasFilter("[LinkedBusinessId] IS NOT NULL");
+
                     b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("Appointment.Core.Aggregates.Customer.CustomerFavorite", b =>
+                {
+                    b.Property<int>("No")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
+
+                    b.Property<int>("BusinessId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("No");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("CustomerId", "BusinessId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerFavorites");
                 });
 
             modelBuilder.Entity("Appointment.Core.Aggregates.Employee.Employee", b =>
@@ -548,6 +589,47 @@ namespace Appointment.Data.Migrations
                     b.ToTable("EmployeesServices");
                 });
 
+            modelBuilder.Entity("Appointment.Core.Common.ExternalLogin", b =>
+                {
+                    b.Property<int>("No")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ProviderKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("No");
+
+                    b.HasIndex("Provider", "ProviderKey", "Role")
+                        .IsUnique();
+
+                    b.ToTable("ExternalLogins");
+                });
+
             modelBuilder.Entity("Appointment.Core.Aggregates.Appointment.BusinessAppointment", b =>
                 {
                     b.HasOne("Appointment.Core.Aggregates.Business.Business", "Business")
@@ -618,6 +700,31 @@ namespace Appointment.Data.Migrations
                         .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Appointment.Core.Aggregates.Customer.Customer", b =>
+                {
+                    b.HasOne("Appointment.Core.Aggregates.Business.Business", null)
+                        .WithMany()
+                        .HasForeignKey("LinkedBusinessId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("Appointment.Core.Aggregates.Customer.CustomerFavorite", b =>
+                {
+                    b.HasOne("Appointment.Core.Aggregates.Business.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Appointment.Core.Aggregates.Customer.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
                 });
 
             modelBuilder.Entity("Appointment.Core.Aggregates.Employee.Employee", b =>

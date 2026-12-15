@@ -16,7 +16,8 @@ namespace Appointment.Service.DTOs
         [MaxLength(8)]
         public string PhoneCountryCode { get; set; } = "+90";
 
-        [Required(ErrorMessage = "Telefon zorunludur."), MaxLength(32)]
+        /// <summary>Ülke kodu hariç, yalnızca rakam.</summary>
+        [Required(ErrorMessage = "Telefon zorunludur."), RegularExpression(@"^\d{6,15}$", ErrorMessage = "Geçerli bir telefon numarası giriniz.")]
         public string PhoneNumber { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Yetkili adı zorunludur."), MaxLength(200)]
@@ -37,7 +38,11 @@ namespace Appointment.Service.DTOs
         [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(200)]
         public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Telefon zorunludur."), MaxLength(32)]
+        [MaxLength(8)]
+        public string PhoneCountryCode { get; set; } = "+90";
+
+        /// <summary>Ülke kodu hariç, yalnızca rakam.</summary>
+        [Required(ErrorMessage = "Telefon zorunludur."), RegularExpression(@"^\d{6,15}$", ErrorMessage = "Geçerli bir telefon numarası giriniz.")]
         public string MobileNo { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Şifre zorunludur."), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
@@ -73,6 +78,33 @@ namespace Appointment.Service.DTOs
         public string Role { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        /// <summary>
+        /// İşletme için her zaman true (müşteri moduna geçebilir);
+        /// müşteri için yalnızca bir işletmeye bağlı profilse true.
+        /// </summary>
+        public bool CanSwitchRole { get; set; }
+    }
+
+    public class ExternalLoginRequest
+    {
+        /// <summary>"Google", "Facebook" veya "Apple".</summary>
+        [Required]
+        public string Provider { get; set; } = string.Empty;
+
+        /// <summary>Sağlayıcıdan alınan kimlik token'ı (Google/Apple: id_token, Facebook: access_token).</summary>
+        [Required]
+        public string Token { get; set; } = string.Empty;
+
+        /// <summary>"Business" veya "Customer".</summary>
+        [Required]
+        public string Role { get; set; } = string.Empty;
+    }
+
+    public class ExternalProviderDto
+    {
+        public string Provider { get; set; } = string.Empty;
+        /// <summary>Sunucuda anahtarları tanımlı ve kullanılabilir mi.</summary>
+        public bool Enabled { get; set; }
     }
 
     public class AuthResponse

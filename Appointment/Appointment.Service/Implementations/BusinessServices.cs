@@ -1,4 +1,5 @@
 using Appointment.Core.Aggregates.Business;
+using Appointment.Core.Aggregates.Customer;
 using Appointment.Data.Repositories;
 using Appointment.Service.DTOs;
 using Appointment.Service.Exceptions;
@@ -13,15 +14,17 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<Business> _businessRepository;
         private readonly IRepository<BusinessInfo> _infoRepository;
         private readonly IRepository<BusinessSector> _sectorRepository;
+        private readonly IRepository<CustomerFavorite> _favoriteRepository;
 
-        public BusinessServices(IRepository<Business> businessRepository, IRepository<BusinessInfo> infoRepository, IRepository<BusinessSector> sectorRepository)
+        public BusinessServices(IRepository<Business> businessRepository, IRepository<BusinessInfo> infoRepository, IRepository<BusinessSector> sectorRepository, IRepository<CustomerFavorite> favoriteRepository)
         {
             _businessRepository = businessRepository;
             _infoRepository = infoRepository;
             _sectorRepository = sectorRepository;
+            _favoriteRepository = favoriteRepository;
         }
 
-        public async Task<List<BusinessSummaryDto>> SearchAsync(BusinessSearchQuery query)
+        public async Task<List<BusinessSummaryDto>> SearchAsync(BusinessSearchQuery query, int? customerId = null)
         {
             var q = _businessRepository.Query()
                 .AsNoTracking()
@@ -43,14 +46,47 @@ namespace Appointment.Service.Implementations
                 q = q.Where(b => b.BusinessInfo != null && b.BusinessInfo.City != null && b.BusinessInfo.City.Contains(city));
             }
 
-            var list = await q.OrderBy(b => b.Name).Take(200).ToListAsync();
-            return list.Select(b => b.ToSummaryDto()).ToList();
+            var hasOrigin = query.Latitude.HasValue && query.Longitude.HasValue;
+            if (query.OnlyWithLocation || (hasOrigin && query.RadiusKm.HasValue))
+                q = q.Where(b => b.BusinessInfo != null && b.BusinessInfo.Latitude != null && b.BusinessInfo.Longitude != null);
+
+            if (hasOrigin && query.RadiusKm.HasValue)
+            {
+                // Önce veritabanında kaba bir kutu filtresi, sonra bellekte kesin mesafe.
+                var (minLat, maxLat, minLng, maxLng) = GeoMath.BoundingBox(query.Latitude!.Value, query.Longitude!.Value, query.RadiusKm.Value);
+                q = q.Where(b => b.BusinessInfo!.Latitude >= minLat && b.BusinessInfo.Latitude <= maxLat
+                              && b.BusinessInfo.Longitude >= minLng && b.BusinessInfo.Longitude <= maxLng);
+            }
+
+            var list = await q.OrderBy(b => b.Name).Take(hasOrigin ? 1000 : 200).ToListAsync();
+            var result = list.Select(b => b.ToSummaryDto()).ToList();
+
+            if (hasOrigin)
+            {
+                GeoMath.FillDistances(result, query.Latitude!.Value, query.Longitude!.Value);
+                if (query.RadiusKm.HasValue)
+                    result = result.Where(b => b.DistanceKm <= query.RadiusKm.Value).ToList();
+                result = result.OrderBy(b => b.DistanceKm ?? double.MaxValue).ThenBy(b => b.Name).Take(200).ToList();
+            }
+
+            if (customerId.HasValue && result.Count > 0)
+            {
+                var favoriteIds = (await _favoriteRepository.Query()
+                    .Where(f => f.CustomerId == customerId.Value)
+                    .Select(f => f.BusinessId)
+                    .ToListAsync()).ToHashSet();
+                foreach (var b in result) b.IsFavorite = favoriteIds.Contains(b.No);
+            }
+            return result;
         }
 
-        public async Task<BusinessDetailDto> GetBusinessByIdAsync(int id)
+        public async Task<BusinessDetailDto> GetBusinessByIdAsync(int id, int? customerId = null)
         {
             var business = await LoadDetailAsync(id);
-            return business.ToDetailDto();
+            var dto = business.ToDetailDto();
+            if (customerId.HasValue)
+                dto.IsFavorite = await _favoriteRepository.AnyAsync(f => f.CustomerId == customerId.Value && f.BusinessId == id);
+            return dto;
         }
 
         public async Task<BusinessDetailDto> UpdateBusinessAsync(int id, UpdateBusinessRequest request)
@@ -108,6 +144,53 @@ namespace Appointment.Service.Implementations
                 .Include(b => b.Employees).ThenInclude(e => e.EmployeesServices)
                 .FirstOrDefaultAsync(b => b.No == id)
             ?? throw new NotFoundException($"İşletme bulunamadı (No: {id}).");
+    }
+
+    public class FavoriteService : IFavoriteService
+    {
+        private readonly IRepository<CustomerFavorite> _favoriteRepository;
+        private readonly IRepository<Business> _businessRepository;
+
+        public FavoriteService(IRepository<CustomerFavorite> favoriteRepository, IRepository<Business> businessRepository)
+        {
+            _favoriteRepository = favoriteRepository;
+            _businessRepository = businessRepository;
+        }
+
+        public async Task<List<BusinessSummaryDto>> GetFavoritesAsync(int customerId, double? latitude = null, double? longitude = null)
+        {
+            var favoriteIds = _favoriteRepository.Query().Where(f => f.CustomerId == customerId).Select(f => f.BusinessId);
+            var businesses = await _businessRepository.Query().AsNoTracking()
+                .Include(b => b.BusinessSector)
+                .Include(b => b.BusinessInfo)
+                .Include(b => b.BusinessServices)
+                .Where(b => favoriteIds.Contains(b.No))
+                .OrderBy(b => b.Name)
+                .ToListAsync();
+
+            var result = businesses.Select(b => b.ToSummaryDto()).ToList();
+            foreach (var b in result) b.IsFavorite = true;
+            if (latitude.HasValue && longitude.HasValue)
+                GeoMath.FillDistances(result, latitude.Value, longitude.Value);
+            return result;
+        }
+
+        public async Task AddAsync(int customerId, int businessId)
+        {
+            if (!await _businessRepository.AnyAsync(b => b.No == businessId))
+                throw new NotFoundException($"İşletme bulunamadı (No: {businessId}).");
+            if (await _favoriteRepository.AnyAsync(f => f.CustomerId == customerId && f.BusinessId == businessId))
+                return;
+            await _favoriteRepository.AddAsync(new CustomerFavorite { CustomerId = customerId, BusinessId = businessId });
+        }
+
+        public async Task RemoveAsync(int customerId, int businessId)
+        {
+            var favorite = await _favoriteRepository.Query()
+                .FirstOrDefaultAsync(f => f.CustomerId == customerId && f.BusinessId == businessId);
+            if (favorite != null)
+                await _favoriteRepository.DeleteAsync(favorite);
+        }
     }
 
     public class BusinessSectorService : IBusinessSectorService

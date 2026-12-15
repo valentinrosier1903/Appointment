@@ -9,15 +9,32 @@ namespace Appointment.Service.Interfaces
         Task<AuthUserDto> RegisterCustomerAsync(RegisterCustomerRequest request);
         Task<AuthUserDto> LoginAsync(LoginRequest request);
         Task ChangePasswordAsync(string role, int userId, ChangePasswordRequest request);
+
+        /// <summary>
+        /// İşletme → bağlı müşteri profiline (yoksa oluşturur), bağlı müşteri profili → işletmesine geçer.
+        /// </summary>
+        Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId);
+
+        /// <summary>Google / Facebook / Apple ile giriş.</summary>
+        Task<AuthUserDto> ExternalLoginAsync(ExternalLoginRequest request);
+        List<ExternalProviderDto> GetExternalProviders();
     }
 
     public interface IBusinessServices
     {
-        Task<List<BusinessSummaryDto>> SearchAsync(BusinessSearchQuery query);
-        Task<BusinessDetailDto> GetBusinessByIdAsync(int id);
+        /// <param name="customerId">Verilirse IsFavorite alanı doldurulur.</param>
+        Task<List<BusinessSummaryDto>> SearchAsync(BusinessSearchQuery query, int? customerId = null);
+        Task<BusinessDetailDto> GetBusinessByIdAsync(int id, int? customerId = null);
         Task<BusinessDetailDto> UpdateBusinessAsync(int id, UpdateBusinessRequest request);
         Task<BusinessInfoDto> UpdateBusinessInfoAsync(int businessId, BusinessInfoDto request);
         Task DeleteBusinessAsync(int id);
+    }
+
+    public interface IFavoriteService
+    {
+        Task<List<BusinessSummaryDto>> GetFavoritesAsync(int customerId, double? latitude = null, double? longitude = null);
+        Task AddAsync(int customerId, int businessId);
+        Task RemoveAsync(int customerId, int businessId);
     }
 
     public interface IBusinessSectorService
