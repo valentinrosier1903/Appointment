@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { api } from '@/api';
-import { AppText, Button, Card, EmptyState, ErrorBanner, IconButton, LoadingView, Row, Screen } from '@/components/ui';
+import { AppText, Button, Card, EmptyState, ErrorBanner, Hero, HeroButton, LoadingView, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,11 +14,10 @@ export default function ServicesScreen() {
   const { data, loading, error, refreshing, refresh } = useApi(() => api.myBusiness.services());
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: Spacing.lg }}>
-        <AppText variant="title">Hizmetler</AppText>
-        <IconButton icon="add-circle" onPress={() => router.push('/service-form')} />
-      </Row>
+    <Screen
+      refreshing={refreshing}
+      onRefresh={refresh}
+      hero={<Hero title="Hizmetler" subtitle="Sunduğunuz hizmetler ve fiyatlar" right={<HeroButton icon="add" label="Ekle" onPress={() => router.push('/service-form')} />} />}>
 
       {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
       {loading ? (

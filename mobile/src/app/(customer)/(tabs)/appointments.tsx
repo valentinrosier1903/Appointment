@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { api, type Appointment } from '@/api';
 import { AppointmentCard } from '@/components/appointment-card';
-import { AppText, Button, confirm, EmptyState, ErrorBanner, LoadingView, notify, Screen, Segmented } from '@/components/ui';
+import { AppText, Button, Hero, confirm, EmptyState, ErrorBanner, LoadingView, notify, Screen, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { errorMessage, useApi } from '@/hooks/use-api';
 import { isUpcoming } from '@/utils/format';
@@ -31,10 +31,10 @@ export default function MyAppointmentsScreen() {
   }
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
-      <AppText variant="title" style={{ marginBottom: Spacing.lg }}>
-        Randevularım
-      </AppText>
+    <Screen
+      refreshing={refreshing}
+      onRefresh={refresh}
+      hero={<Hero title="Randevularım" subtitle={upcoming.length ? `${upcoming.length} yaklaşan randevunuz var` : 'Yaklaşan randevunuz yok'} />}>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -53,7 +53,7 @@ export default function MyAppointmentsScreen() {
           icon="calendar-clear-outline"
           title={tab === 'upcoming' ? 'Yaklaşan randevunuz yok' : 'Geçmiş randevu yok'}
           message={tab === 'upcoming' ? 'Keşfet sekmesinden bir işletme seçerek randevu alabilirsiniz.' : undefined}
-          action={tab === 'upcoming' ? <Button title="İşletmeleri keşfet" icon="search" onPress={() => router.navigate('/(customer)/(tabs)')} /> : undefined}
+          action={tab === 'upcoming' ? <Button title="İşletmeleri keşfet" icon="compass-outline" onPress={() => router.navigate('/(customer)/(tabs)')} /> : undefined}
         />
       ) : (
         list.map((a) => (

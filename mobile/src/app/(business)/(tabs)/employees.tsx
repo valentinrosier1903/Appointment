@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { api } from '@/api';
-import { AppText, Avatar, Button, Card, EmptyState, ErrorBanner, IconButton, LoadingView, Row, Screen } from '@/components/ui';
+import { AppText, Avatar, Button, Card, EmptyState, ErrorBanner, Hero, HeroButton, LoadingView, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
@@ -15,11 +15,10 @@ export default function EmployeesScreen() {
   const serviceName = (id: number) => services.data?.find((s) => s.no === id)?.name;
 
   return (
-    <Screen refreshing={employees.refreshing} onRefresh={employees.refresh}>
-      <Row style={{ justifyContent: 'space-between', marginBottom: Spacing.sm }}>
-        <AppText variant="title">Ekip</AppText>
-        <IconButton icon="person-add" onPress={() => router.push('/employee-form')} />
-      </Row>
+    <Screen
+      refreshing={employees.refreshing}
+      onRefresh={employees.refresh}
+      hero={<Hero title="Ekip" subtitle="Çalışanlarınız ve verdikleri hizmetler" right={<HeroButton icon="person-add" label="Çalışan ekle" onPress={() => router.push('/employee-form')} />} />}>
       <AppText variant="caption" style={{ marginBottom: Spacing.lg }}>
         Çalışan eklediğinizde aynı saate birden fazla randevu alabilirsiniz. Çalışanı olmayan işletmeler aynı anda tek randevu alır.
       </AppText>

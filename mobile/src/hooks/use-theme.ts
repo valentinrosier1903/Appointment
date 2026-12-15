@@ -1,7 +1,7 @@
-import { Colors, type ThemeColors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import type { ThemeColors } from '@/constants/theme';
+import { useAppTheme } from '@/theme/theme-context';
 
+/** Geçerli temanın renkleri (Sistem / Açık / Koyu tercihine göre). */
 export function useTheme(): ThemeColors {
-  const scheme = useColorScheme();
-  return Colors[scheme === 'dark' ? 'dark' : 'light'];
+  return useAppTheme().colors;
 }

@@ -5,8 +5,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { AppThemeProvider, useAppTheme } from '@/theme/theme-context';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -21,10 +20,9 @@ function RootNavigator() {
   return <Stack screenOptions={{ headerShown: false }} />;
 }
 
-export default function RootLayout() {
-  const scheme = useColorScheme();
+function ThemedApp() {
+  const { scheme, colors: palette } = useAppTheme();
   const dark = scheme === 'dark';
-  const palette = Colors[dark ? 'dark' : 'light'];
   const base = dark ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
@@ -32,13 +30,21 @@ export default function RootLayout() {
   };
 
   return (
+    <ThemeProvider value={theme}>
+      <AuthProvider>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        <RootNavigator />
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
     <SafeAreaProvider>
-      <ThemeProvider value={theme}>
-        <AuthProvider>
-          <StatusBar style={dark ? 'light' : 'dark'} />
-          <RootNavigator />
-        </AuthProvider>
-      </ThemeProvider>
+      <AppThemeProvider>
+        <ThemedApp />
+      </AppThemeProvider>
     </SafeAreaProvider>
   );
 }

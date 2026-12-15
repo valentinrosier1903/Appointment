@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { api, type Appointment } from '@/api';
 import { AppointmentCard } from '@/components/appointment-card';
 import { DateStrip } from '@/components/date-strip';
-import { AppText, Button, Card, confirm, EmptyState, ErrorBanner, LoadingView, notify, Row, Screen, Segmented } from '@/components/ui';
+import { AppText, Button, Card, Hero, confirm, EmptyState, ErrorBanner, LoadingView, notify, Row, Screen, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { errorMessage, useApi } from '@/hooks/use-api';
 import { useAuth } from '@/auth/auth-context';
@@ -63,11 +63,7 @@ export default function BusinessAppointmentsScreen() {
   const list = current.data ?? [];
 
   return (
-    <Screen refreshing={current.refreshing} onRefresh={current.refresh}>
-      <AppText variant="caption">{user?.name}</AppText>
-      <AppText variant="title" style={{ marginBottom: Spacing.lg }}>
-        Randevular
-      </AppText>
+    <Screen refreshing={current.refreshing} onRefresh={current.refresh} hero={<Hero eyebrow={user?.name} title="Randevular" />}>
 
       <Segmented
         value={view}

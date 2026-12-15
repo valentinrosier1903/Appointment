@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps, ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -20,7 +22,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import type { AppointmentStatus } from '@/api';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BrandGradient, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { STATUS_LABEL } from '@/utils/format';
 
@@ -36,8 +38,11 @@ export function Screen({
   edges = ['top'],
   contentStyle,
   footer,
+  hero,
 }: {
   children: ReactNode;
+  /** İçerikle birlikte kayan, tam genişlikte üst alan (ör. <Hero />). */
+  hero?: ReactNode;
   scroll?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -46,12 +51,18 @@ export function Screen({
   footer?: ReactNode;
 }) {
   const c = useTheme();
-  const inner = <View style={[styles.content, contentStyle]}>{children}</View>;
+  const inner = (
+    <>
+      {hero}
+      <View style={[styles.content, contentStyle]}>{children}</View>
+    </>
+  );
   return (
-    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: c.background }}>
+    <SafeAreaView edges={hero ? edges.filter((e) => e !== 'top') : edges} style={{ flex: 1, backgroundColor: c.background }}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.primary} /> : undefined
@@ -72,6 +83,54 @@ export function Screen({
 
 export function Row({ children, style, gap = Spacing.sm }: { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
+}
+
+/**
+ * Degrade üst alan: sekme ekranlarının başlığı. Durum çubuğunun altına kadar uzanır,
+ * alt köşeleri yuvarlaktır; children ile arama kutusu vb. eklenebilir.
+ */
+export function Hero({
+  eyebrow,
+  title,
+  subtitle,
+  right,
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  children?: ReactNode;
+}) {
+  const c = useTheme();
+  return (
+    <LinearGradient colors={[c.heroFrom, c.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      <View style={[styles.heroBubble, { top: -40, right: -30, width: 160, height: 160 }]} />
+      <View style={[styles.heroBubble, { bottom: -50, left: -20, width: 120, height: 120 }]} />
+      <SafeAreaView edges={['top']}>
+        <View style={styles.heroInner}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>
+              {eyebrow ? <Text style={styles.heroEyebrow}>{eyebrow}</Text> : null}
+              <Text style={styles.heroTitle}>{title}</Text>
+              {subtitle ? <Text style={styles.heroSubtitle}>{subtitle}</Text> : null}
+            </View>
+            {right}
+          </Row>
+          {children ? <View style={{ marginTop: Spacing.lg }}>{children}</View> : null}
+        </View>
+      </SafeAreaView>
+    </LinearGradient>
+  );
+}
+
+/** Hero üzerinde kullanılan yarı saydam yuvarlak ikon butonu. */
+export function HeroButton({ icon, onPress, label }: { icon: IconName; onPress: () => void; label?: string }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityLabel={label} style={({ pressed }) => [styles.heroButton, pressed && { opacity: 0.7 }]}>
+      <Ionicons name={icon} size={20} color="#FFFFFF" />
+    </Pressable>
+  );
 }
 
 // ---------- Metin ----------
@@ -104,7 +163,8 @@ export function AppText({
 export function SectionHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <Row style={{ justifyContent: 'space-between', marginTop: Spacing.lg, marginBottom: Spacing.sm }}>
-      <AppText variant="label">{title}</AppText>
+      {/* textTransform Türkçe i/İ dönüşümünü yanlış yapar; büyük harfe JS ile çevrilir. */}
+      <AppText variant="label">{title.toLocaleUpperCase('tr-TR')}</AppText>
       {action}
     </Row>
   );
@@ -122,10 +182,10 @@ export function Card({
   onPress?: () => void;
 }) {
   const c = useTheme();
-  const cardStyle = [styles.card, { backgroundColor: c.card, borderColor: c.border }, style];
+  const cardStyle = [styles.card, { backgroundColor: c.card, borderColor: c.border, boxShadow: `0 6px 20px ${c.shadow}` }, style];
   if (!onPress) return <View style={cardStyle}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [cardStyle, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [cardStyle, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}>
       {children}
     </Pressable>
   );
@@ -177,18 +237,19 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
     .slice(0, 2)
     .map((p) => p[0]!.toLocaleUpperCase('tr-TR'))
     .join('');
+  // İsme göre sabit bir degrade seç: listelerde işletmeler birbirinden ayrışsın.
+  const palettes = [BrandGradient, ['#0EA5E9', '#6366F1'], ['#F59E0B', '#EF4444'], ['#10B981', '#0EA5E9'], ['#EC4899', '#8B5CF6']] as const;
+  const hash = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const colors = palettes[hash % palettes.length];
+  void c;
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: c.primarySoft,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      <Text style={{ color: c.primary, fontWeight: '700', fontSize: size * 0.38 }}>{initials || '?'}</Text>
-    </View>
+    <LinearGradient
+      colors={[colors[0], colors[1]]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ width: size, height: size, borderRadius: size * 0.32, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: size * 0.36 }}>{initials || '?'}</Text>
+    </LinearGradient>
   );
 }
 
@@ -217,7 +278,7 @@ export function Button({
 }) {
   const c = useTheme();
   const palette: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
-    primary: { bg: c.primary, fg: c.onPrimary },
+    primary: { bg: 'transparent', fg: '#FFFFFF' },
     secondary: { bg: c.card, fg: c.text, border: c.border },
     danger: { bg: c.dangerSoft, fg: c.danger },
     success: { bg: c.successSoft, fg: c.success },
@@ -233,15 +294,19 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         size === 'sm' && styles.buttonSm,
-        { backgroundColor: p.bg, borderColor: p.border ?? p.bg, opacity: isDisabled ? 0.55 : pressed ? 0.85 : 1 },
+        { backgroundColor: p.bg, borderColor: p.border ?? 'transparent', opacity: isDisabled ? 0.55 : pressed ? 0.88 : 1 },
+        variant === 'primary' && !isDisabled && { boxShadow: '0 8px 18px rgba(79, 70, 229, 0.32)' },
         style,
       ]}>
+      {variant === 'primary' ? (
+        <LinearGradient colors={[...BrandGradient]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[StyleSheet.absoluteFill, { borderRadius: size === 'sm' ? Radius.sm : Radius.md }]} />
+      ) : null}
       {loading ? (
         <ActivityIndicator color={p.fg} />
       ) : (
         <Row gap={6} style={{ justifyContent: 'center' }}>
           {icon ? <Ionicons name={icon} size={size === 'sm' ? 16 : 18} color={p.fg} /> : null}
-          <Text style={{ color: p.fg, fontWeight: '600', fontSize: size === 'sm' ? 14 : 16 }}>{title}</Text>
+          <Text style={{ color: p.fg, fontWeight: '700', fontSize: size === 'sm' ? 14 : 16 }}>{title}</Text>
         </Row>
       )}
     </Pressable>
@@ -259,6 +324,14 @@ export function IconButton({ icon, onPress, color }: { icon: IconName; onPress: 
 
 // ---------- Form ----------
 
+export function FieldLabel({ children }: { children: ReactNode }) {
+  return (
+    <AppText variant="caption" style={{ marginBottom: 6, fontWeight: '600' }}>
+      {children}
+    </AppText>
+  );
+}
+
 export function TextField({
   label,
   error,
@@ -267,20 +340,35 @@ export function TextField({
   ...props
 }: TextInputProps & { label?: string; error?: string; icon?: IconName }) {
   const c = useTheme();
+  const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(true);
+  const isPassword = !!props.secureTextEntry;
   return (
     <View style={{ marginBottom: Spacing.md }}>
       {label ? (
-        <AppText variant="caption" style={{ marginBottom: 6, fontWeight: '600' }}>
-          {label}
-        </AppText>
+        <FieldLabel>{label}</FieldLabel>
       ) : null}
-      <View style={[styles.input, { backgroundColor: c.card, borderColor: error ? c.danger : c.border }]}>
-        {icon ? <Ionicons name={icon} size={18} color={c.textSecondary} style={{ marginRight: 8 }} /> : null}
+      <View style={[styles.input, { backgroundColor: c.input, borderColor: error ? c.danger : focused ? c.primary : c.border }]}>
+        {icon ? <Ionicons name={icon} size={18} color={focused ? c.primary : c.textSecondary} style={{ marginRight: 10 }} /> : null}
         <TextInput
-          placeholderTextColor={c.textSecondary}
-          style={[{ flex: 1, color: c.text, fontSize: 16, paddingVertical: Platform.OS === 'ios' ? 12 : 10 }, style]}
+          placeholderTextColor={c.textMuted}
+          style={[styles.inputText, { color: c.text }, style]}
           {...props}
+          secureTextEntry={isPassword && hidden}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
         />
+        {isPassword ? (
+          <Pressable onPress={() => setHidden((h) => !h)} hitSlop={10} accessibilityLabel={hidden ? 'Şifreyi göster' : 'Şifreyi gizle'}>
+            <Ionicons name={hidden ? 'eye-outline' : 'eye-off-outline'} size={20} color={c.textSecondary} />
+          </Pressable>
+        ) : null}
       </View>
       {error ? (
         <AppText variant="caption" color={c.danger} style={{ marginTop: 4 }}>
@@ -304,17 +392,32 @@ export function SwitchRow({ label, value, onChange, description }: { label: stri
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+export function Chip({ label, selected, onPress, icon }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName }) {
   const c = useTheme();
+  const fg = selected ? '#FFFFFF' : c.text;
   return (
     <Pressable
       onPress={onPress}
-      style={[
-        styles.chip,
-        { backgroundColor: selected ? c.primary : c.card, borderColor: selected ? c.primary : c.border },
-      ]}>
-      <Text style={{ color: selected ? c.onPrimary : c.text, fontWeight: '600', fontSize: 14 }}>{label}</Text>
+      style={[styles.chip, { backgroundColor: selected ? c.primaryDark : c.card, borderColor: selected ? c.primaryDark : c.border }]}>
+      {icon ? <Ionicons name={icon} size={15} color={selected ? '#FFFFFF' : c.primary} /> : null}
+      <Text style={{ color: fg, fontWeight: '600', fontSize: 14 }}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Küçük bilgi etiketi (mesafe, fiyat vb.). */
+export function Pill({ icon, label, tone = 'primary' }: { icon?: IconName; label: string; tone?: 'primary' | 'neutral' | 'success' }) {
+  const c = useTheme();
+  const map = {
+    primary: { bg: c.primarySoft, fg: c.primary },
+    neutral: { bg: c.muted, fg: c.textSecondary },
+    success: { bg: c.successSoft, fg: c.success },
+  }[tone];
+  return (
+    <View style={[styles.pill, { backgroundColor: map.bg }]}>
+      {icon ? <Ionicons name={icon} size={12} color={map.fg} /> : null}
+      <Text style={{ color: map.fg, fontSize: 12, fontWeight: '700' }}>{label}</Text>
+    </View>
   );
 }
 
@@ -336,7 +439,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
 }: {
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: IconName }[];
   value: T;
   onChange: (v: T) => void;
 }) {
@@ -349,8 +452,11 @@ export function Segmented<T extends string>({
           <Pressable
             key={o.value}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, active && { backgroundColor: c.card, borderColor: c.border }]}>
-            <Text style={{ color: active ? c.text : c.textSecondary, fontWeight: '600' }}>{o.label}</Text>
+            style={[styles.segment, active && { backgroundColor: c.elevated, boxShadow: `0 2px 8px ${c.shadow}` }]}>
+            {o.icon ? <Ionicons name={o.icon} size={16} color={active ? c.primary : c.textSecondary} /> : null}
+            <Text style={{ color: active ? c.text : c.textSecondary, fontWeight: '600' }} numberOfLines={1}>
+              {o.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -422,6 +528,27 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
   );
 }
 
+// ---------- Alt sayfa (bottom sheet) ----------
+
+export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const c = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.overlay }]} onPress={onClose} accessibilityLabel="Kapat" />
+        <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: c.card }]}>
+          <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
+          <Row style={{ justifyContent: 'space-between', marginBottom: Spacing.md }}>
+            <AppText variant="heading">{title}</AppText>
+            <IconButton icon="close" color={c.textSecondary} onPress={onClose} />
+          </Row>
+          {children}
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
+
 // ---------- Diyaloglar (web'de tarayıcı diyaloğu) ----------
 
 export function confirm(title: string, message: string, confirmText = 'Evet', destructive = false): Promise<boolean> {
@@ -440,18 +567,29 @@ export function notify(title: string, message?: string) {
 }
 
 const textStyles = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   heading: { fontSize: 18, fontWeight: '700' },
   body: { fontSize: 16 },
   caption: { fontSize: 14 },
-  label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, opacity: 0.7 },
+  label: { fontSize: 13, fontWeight: '700', letterSpacing: 0.6, opacity: 0.7 },
 });
 
 const styles = StyleSheet.create({
   content: { padding: Spacing.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', flexGrow: 1 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth },
   footerInner: { padding: Spacing.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  hero: { borderBottomLeftRadius: Radius.xl, borderBottomRightRadius: Radius.xl, overflow: 'hidden' },
+  heroInner: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: Spacing.xl, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  heroBubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.09)' },
+  heroEyebrow: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  heroTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  heroSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 4 },
+  heroButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.lg },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.pill },
+  inputText: { flex: 1, fontSize: 16, paddingVertical: Platform.OS === 'ios' ? 14 : 11, outlineWidth: 0 },
+  sheet: { borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Spacing.lg, maxHeight: '80%', width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: Spacing.md },
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -459,9 +597,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  listIcon: { width: 34, height: 34, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  listIcon: { width: 38, height: 38, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   button: {
-    minHeight: 50,
+    minHeight: 52,
     paddingHorizontal: Spacing.lg,
     borderRadius: Radius.md,
     borderWidth: 1,
@@ -470,16 +608,9 @@ const styles = StyleSheet.create({
   },
   buttonSm: { minHeight: 38, paddingHorizontal: Spacing.md, borderRadius: Radius.sm },
   input: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.pill, borderWidth: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: Radius.pill, borderWidth: 1 },
   segmented: { flexDirection: 'row', borderRadius: Radius.md, padding: 4 },
-  segment: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
-  },
+  segment: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: Radius.sm },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill, alignSelf: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },

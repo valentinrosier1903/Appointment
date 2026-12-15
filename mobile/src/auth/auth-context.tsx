@@ -11,6 +11,8 @@ interface AuthState {
   registerCustomer: (body: RegisterCustomerRequest) => Promise<void>;
   registerBusiness: (body: RegisterBusinessRequest) => Promise<void>;
   logout: () => Promise<void>;
+  /** İşletme ↔ müşteri modu arasında geçer. */
+  switchRole: () => Promise<void>;
   /** Profil adı değiştiğinde başlıklarda güncel görünmesi için. */
   updateUserName: (name: string) => void;
 }
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerCustomer: async (body) => persist(await api.auth.registerCustomer(body)),
       registerBusiness: async (body) => persist(await api.auth.registerBusiness(body)),
       logout: () => persist(null),
+      switchRole: async () => persist(await api.auth.switchRole()),
       updateUserName: (name) => {
         if (!session) return;
         void persist({ ...session, user: { ...session.user, name } });

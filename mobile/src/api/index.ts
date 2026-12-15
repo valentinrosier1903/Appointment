@@ -6,11 +6,14 @@ import type {
   AvailableSlot,
   BusinessDetail,
   BusinessInfo,
+  BusinessSearchQuery,
   BusinessService,
   BusinessSummary,
   CreateAppointmentRequest,
   Customer,
   Employee,
+  ExternalProvider,
+  ExternalProviderInfo,
   RegisterBusinessRequest,
   RegisterCustomerRequest,
   Role,
@@ -34,13 +37,17 @@ export const api = {
     registerCustomer: (body: RegisterCustomerRequest) => http.post<AuthResponse>('/api/auth/register/customer', body),
     changePassword: (currentPassword: string, newPassword: string) =>
       http.post<boolean>('/api/auth/change-password', { currentPassword, newPassword }),
+    /** İşletme ↔ müşteri profili arasında geçiş; yeni rol için token döner. */
+    switchRole: () => http.post<AuthResponse>('/api/auth/switch-role'),
+    externalProviders: () => http.get<ExternalProviderInfo[]>('/api/auth/external/providers'),
+    externalLogin: (provider: ExternalProvider, token: string, role: Role) =>
+      http.post<AuthResponse>('/api/auth/external', { provider, token, role }),
   },
 
   sectors: () => http.get<Sector[]>('/api/sectors'),
 
   businesses: {
-    search: (query: { search?: string; sectorId?: number; city?: string }) =>
-      http.get<BusinessSummary[]>('/api/businesses', query),
+    search: (query: BusinessSearchQuery) => http.get<BusinessSummary[]>('/api/businesses', { ...query }),
     get: (id: number) => http.get<BusinessDetail>(`/api/businesses/${id}`),
     slots: (id: number, serviceId: number, date: string, employeeId?: number) =>
       http.get<AvailableSlot[]>(`/api/businesses/${id}/available-slots`, { serviceId, date, employeeId }),
@@ -50,6 +57,12 @@ export const api = {
     mine: () => http.get<Appointment[]>('/api/appointments'),
     create: (body: CreateAppointmentRequest) => http.post<Appointment>('/api/appointments', body),
     cancel: (id: number) => http.post<Appointment>(`/api/appointments/${id}/cancel`),
+  },
+
+  favorites: {
+    list: (coords?: { latitude: number; longitude: number }) => http.get<BusinessSummary[]>('/api/favorites', { ...coords }),
+    add: (businessId: number) => http.put<boolean>(`/api/favorites/${businessId}`, {}),
+    remove: (businessId: number) => http.delete<boolean>(`/api/favorites/${businessId}`),
   },
 
   customer: {

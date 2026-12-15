@@ -4,9 +4,13 @@ import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { api, ApiError, type Role, type Sector } from '@/api';
 import { useAuth } from '@/auth/auth-context';
-import { AppText, Button, Chip, ChipScroller, ErrorBanner, IconButton, Row, Screen, Segmented, TextField } from '@/components/ui';
+import { PhoneField } from '@/components/phone-field';
+import { SocialButtons } from '@/components/social-buttons';
+import { AppText, Button, Chip, ChipScroller, ErrorBanner, FieldLabel, IconButton, Row, Screen, Segmented, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { DEFAULT_COUNTRY, isCompletePhone, type Country } from '@/utils/phone';
+import { sectorIcon } from '@/utils/sector';
 
 type Errors = Record<string, string | undefined>;
 
@@ -25,6 +29,7 @@ export default function RegisterScreen() {
     city: '',
     sectorId: 0,
   });
+  const [country, setCountry] = useState<Country>(DEFAULT_COUNTRY);
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,7 +44,8 @@ export default function RegisterScreen() {
     const e: Errors = {};
     if (!form.name.trim()) e.name = role === 'Business' ? 'İşletme adı zorunludur.' : 'Ad soyad zorunludur.';
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Geçerli bir e-posta giriniz.';
-    if (!form.phone.trim()) e.phone = 'Telefon zorunludur.';
+    if (!form.phone) e.phone = 'Telefon zorunludur.';
+    else if (!isCompletePhone(form.phone, country)) e.phone = 'Telefon numarasını eksiksiz giriniz.';
     if (form.password.length < 6) e.password = 'Şifre en az 6 karakter olmalıdır.';
     if (role === 'Business') {
       if (!form.authorisedName.trim()) e.authorisedName = 'Yetkili adı zorunludur.';
@@ -59,8 +65,8 @@ export default function RegisterScreen() {
           name: form.name.trim(),
           businessSectorId: form.sectorId,
           mail: form.email.trim(),
-          phoneCountryCode: '+90',
-          phoneNumber: form.phone.trim(),
+          phoneCountryCode: country.dial,
+          phoneNumber: form.phone,
           authorisedName: form.authorisedName.trim(),
           password: form.password,
           city: form.city.trim() || undefined,
@@ -69,7 +75,8 @@ export default function RegisterScreen() {
         await registerCustomer({
           name: form.name.trim(),
           email: form.email.trim(),
-          mobileNo: form.phone.trim(),
+          phoneCountryCode: country.dial,
+          mobileNo: form.phone,
           password: form.password,
         });
       }
@@ -99,8 +106,8 @@ export default function RegisterScreen() {
           value={role}
           onChange={setRole}
           options={[
-            { value: 'Customer', label: 'Müşteriyim' },
-            { value: 'Business', label: 'İşletmeyim' },
+            { value: 'Customer', label: 'Müşteriyim', icon: 'person-outline' },
+            { value: 'Business', label: 'İşletmeyim', icon: 'storefront-outline' },
           ]}
         />
         <AppText variant="caption" style={{ marginVertical: Spacing.md }}>
@@ -121,12 +128,10 @@ export default function RegisterScreen() {
 
         {role === 'Business' ? (
           <View style={{ marginBottom: Spacing.md }}>
-            <AppText variant="caption" style={{ marginBottom: 6, fontWeight: '600' }}>
-              Sektör
-            </AppText>
+            <FieldLabel>Sektör</FieldLabel>
             <ChipScroller>
               {sectors.map((s) => (
-                <Chip key={s.no} label={s.name} selected={form.sectorId === s.no} onPress={() => set('sectorId')(s.no)} />
+                <Chip key={s.no} icon={sectorIcon(s.name)} label={s.name} selected={form.sectorId === s.no} onPress={() => set('sectorId')(s.no)} />
               ))}
             </ChipScroller>
             {errors.sectorId ? (
@@ -150,11 +155,21 @@ export default function RegisterScreen() {
           keyboardType="email-address"
           error={errors.email}
         />
-        <TextField label="Telefon" icon="call-outline" value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="5xx xxx xx xx" error={errors.phone} />
+        <PhoneField
+          country={country}
+          value={form.phone}
+          error={errors.phone}
+          onChange={(digits, next) => {
+            setCountry(next);
+            set('phone')(digits);
+          }}
+        />
         {role === 'Business' ? <TextField label="Şehir" icon="location-outline" value={form.city} onChangeText={set('city')} /> : null}
         <TextField label="Şifre" icon="lock-closed-outline" value={form.password} onChangeText={set('password')} secureTextEntry error={errors.password} />
 
-        <Button title="Hesap oluştur" onPress={submit} loading={loading} style={{ marginTop: Spacing.sm }} />
+        <Button title="Hesap oluştur" icon="person-add-outline" onPress={submit} loading={loading} style={{ marginTop: Spacing.sm }} />
+        <SocialButtons verb="kayıt ol" />
+        <View style={{ height: Spacing.xl }} />
       </Screen>
     </KeyboardAvoidingView>
   );

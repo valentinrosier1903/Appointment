@@ -16,6 +16,15 @@ export interface AuthUser {
   role: Role;
   name: string;
   email: string;
+  /** Diğer role (işletme ↔ müşteri) geçilebilir mi? */
+  canSwitchRole: boolean;
+}
+
+export type ExternalProvider = 'Google' | 'Facebook' | 'Apple';
+
+export interface ExternalProviderInfo {
+  provider: ExternalProvider;
+  enabled: boolean;
 }
 
 export interface AuthResponse {
@@ -40,6 +49,21 @@ export interface BusinessSummary {
   logoPath?: string;
   serviceCount: number;
   minPrice?: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** Aramada konum verildiyse kuş uçuşu mesafe (km). */
+  distanceKm?: number | null;
+  isFavorite: boolean;
+}
+
+export interface BusinessSearchQuery {
+  search?: string;
+  sectorId?: number;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
+  onlyWithLocation?: boolean;
 }
 
 export interface BusinessInfo {
@@ -51,8 +75,8 @@ export interface BusinessInfo {
   notes?: string | null;
   company?: string | null;
   companyPhone?: string | null;
-  latitude?: string | null;
-  longitude?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   logoPath?: string | null;
 }
 
@@ -93,6 +117,7 @@ export interface BusinessDetail {
   services: BusinessService[];
   workHours: WorkHour[];
   employees: EmployeeSummary[];
+  isFavorite: boolean;
 }
 
 export interface EmployeePermission {
@@ -122,7 +147,9 @@ export interface Customer {
   no: number;
   name: string;
   email: string;
+  phoneCountryCode: string;
   mobileNo: string;
+  linkedBusinessId?: number | null;
   address?: string;
   phone?: string;
   city?: string;
@@ -174,6 +201,7 @@ export interface RegisterBusinessRequest {
 export interface RegisterCustomerRequest {
   name: string;
   email: string;
+  phoneCountryCode: string;
   mobileNo: string;
   password: string;
 }
@@ -206,6 +234,7 @@ export interface UpdateBusinessRequest {
 
 export interface UpdateCustomerRequest {
   name: string;
+  phoneCountryCode: string;
   mobileNo: string;
   city?: string;
   address?: string;

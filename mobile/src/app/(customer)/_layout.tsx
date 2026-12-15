@@ -5,7 +5,7 @@ import { useAuth } from '@/auth/auth-context';
 export default function CustomerLayout() {
   const { user } = useAuth();
   if (!user) return <Redirect href="/login" />;
-  if (user.role !== 'Customer') return <Redirect href="/" />;
+  if (user.role !== 'Customer') return <Redirect href="/(business)/(tabs)" />;
 
   return (
     <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
