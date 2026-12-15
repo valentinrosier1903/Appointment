@@ -85,6 +85,10 @@ export default function CustomerProfileScreen() {
         </Card>
       ) : null}
 
+      {data && !data.mobileNo ? (
+        <ErrorBanner message="Telefon numaranız eksik. İşletmelerin size ulaşabilmesi için aşağıdan ekleyip kaydedin." />
+      ) : null}
+
       <RoleSwitchSection />
       <ThemeSection />
 

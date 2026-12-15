@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { api, type AuthResponse, type AuthUser, type RegisterBusinessRequest, type RegisterCustomerRequest, type Role } from '@/api';
+import { api, type AuthResponse, type ExternalProvider, type AuthUser, type RegisterBusinessRequest, type RegisterCustomerRequest, type Role } from '@/api';
 import { setAuthToken, setUnauthorizedHandler } from '@/api/client';
 import { sessionStorage } from './storage';
 
@@ -10,6 +10,8 @@ interface AuthState {
   login: (email: string, password: string, role: Role) => Promise<void>;
   registerCustomer: (body: RegisterCustomerRequest) => Promise<void>;
   registerBusiness: (body: RegisterBusinessRequest) => Promise<void>;
+  /** Google id_token / Facebook access_token ile giriş. */
+  externalLogin: (provider: ExternalProvider, token: string, role: Role) => Promise<void>;
   logout: () => Promise<void>;
   /** İşletme ↔ müşteri modu arasında geçer. */
   switchRole: () => Promise<void>;
@@ -63,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (email, password, role) => persist(await api.auth.login(email.trim(), password, role)),
       registerCustomer: async (body) => persist(await api.auth.registerCustomer(body)),
       registerBusiness: async (body) => persist(await api.auth.registerBusiness(body)),
+      externalLogin: async (provider, token, role) => persist(await api.auth.externalLogin(provider, token, role)),
       logout: () => persist(null),
       switchRole: async () => persist(await api.auth.switchRole()),
       updateUserName: (name) => {

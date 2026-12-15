@@ -15,10 +15,20 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<Business> _businesses;
         private readonly IRepository<BusinessSector> _sectors;
         private readonly IRepository<Customer> _customers;
+        private readonly IRepository<ExternalLogin> _externalLogins;
+        private readonly IExternalTokenValidator _tokenValidator;
         private readonly ExternalAuthOptions _externalAuth;
 
-        public AuthService(IRepository<Business> businesses, IRepository<BusinessSector> sectors, IRepository<Customer> customers, IOptions<ExternalAuthOptions> externalAuth)
+        public AuthService(
+            IRepository<Business> businesses,
+            IRepository<BusinessSector> sectors,
+            IRepository<Customer> customers,
+            IRepository<ExternalLogin> externalLogins,
+            IExternalTokenValidator tokenValidator,
+            IOptions<ExternalAuthOptions> externalAuth)
         {
+            _externalLogins = externalLogins;
+            _tokenValidator = tokenValidator;
             _businesses = businesses;
             _sectors = sectors;
             _customers = customers;
@@ -163,30 +173,84 @@ namespace Appointment.Service.Implementations
 
         public List<ExternalProviderDto> GetExternalProviders() => new()
         {
-            new() { Provider = ExternalProviders.Google, Enabled = false },
-            new() { Provider = ExternalProviders.Facebook, Enabled = false },
-            new() { Provider = ExternalProviders.Apple, Enabled = false }
+            new() { Provider = ExternalProviders.Google, Enabled = _externalAuth.Google.Enabled },
+            new() { Provider = ExternalProviders.Facebook, Enabled = _externalAuth.Facebook.Enabled }
         };
 
-        public Task<AuthUserDto> ExternalLoginAsync(ExternalLoginRequest request)
+        public async Task<AuthUserDto> ExternalLoginAsync(ExternalLoginRequest request)
         {
             var provider = ExternalProviders.All.FirstOrDefault(p => p.Equals(request.Provider, StringComparison.OrdinalIgnoreCase))
-                ?? throw new BusinessRuleException("Sağlayıcı 'Google', 'Facebook' veya 'Apple' olmalıdır.");
-
-            var options = provider switch
-            {
-                ExternalProviders.Google => _externalAuth.Google,
-                ExternalProviders.Facebook => _externalAuth.Facebook,
-                _ => _externalAuth.Apple
-            };
-            if (string.IsNullOrWhiteSpace(options.ClientId))
+                ?? throw new BusinessRuleException("Sağlayıcı 'Google' veya 'Facebook' olmalıdır.");
+            var enabled = provider == ExternalProviders.Google ? _externalAuth.Google.Enabled : _externalAuth.Facebook.Enabled;
+            if (!enabled)
                 throw new NotConfiguredException($"{provider} ile giriş henüz etkin değil.");
 
-            // TODO: Anahtarlar tanımlandığında burada sağlayıcının token'ı doğrulanacak
-            // (Google/Apple: id_token imza + aud kontrolü, Facebook: debug_token),
-            // ardından ExternalLogin kaydı üzerinden kullanıcı bulunacak / oluşturulacak.
-            throw new NotConfiguredException($"{provider} ile giriş henüz etkin değil.");
+            var isBusiness = string.Equals(request.Role, UserRoles.Business, StringComparison.OrdinalIgnoreCase);
+            var role = isBusiness ? UserRoles.Business : UserRoles.Customer;
+
+            var identity = await _tokenValidator.ValidateAsync(provider, request.Token);
+
+            // 1) Bu sosyal hesap daha önce bağlandıysa doğrudan o kullanıcıyla giriş.
+            var link = await _externalLogins.Query()
+                .FirstOrDefaultAsync(l => l.Provider == provider && l.ProviderKey == identity.ProviderKey && l.Role == role);
+            if (link != null)
+            {
+                if (isBusiness)
+                {
+                    var linkedBusiness = await _businesses.GetByIdAsync(link.UserId);
+                    if (linkedBusiness != null) return ToUser(linkedBusiness);
+                }
+                else
+                {
+                    var linkedCustomer = await _customers.GetByIdAsync(link.UserId);
+                    if (linkedCustomer != null) return ToUser(linkedCustomer);
+                }
+                // Hesap silinmiş: eski bağı kaldırıp aşağıda yeniden değerlendir.
+                await _externalLogins.DeleteAsync(link);
+            }
+
+            if (string.IsNullOrWhiteSpace(identity.Email))
+                throw new BusinessRuleException($"{provider} hesabınızda e-posta adresi paylaşılmadı. E-posta ve şifreyle kayıt olabilirsiniz.");
+            var email = NormalizeEmail(identity.Email);
+
+            // 2) Aynı e-postayla kayıtlı hesap varsa yalnızca sağlayıcı e-postayı doğruladıysa bağlanır;
+            //    aksi hâlde başkasının e-postasını taşıyan bir sosyal hesap o hesaba girebilirdi.
+            const string existsMessage = "Bu e-posta ile kayıtlı bir hesap var. Lütfen e-posta ve şifrenizle giriş yapın.";
+            if (isBusiness)
+            {
+                var business = await _businesses.Query().FirstOrDefaultAsync(b => b.Mail == email);
+                if (business == null)
+                    throw new BusinessRuleException("Bu hesapla kayıtlı bir işletme bulunamadı. Önce işletme kaydı oluşturun; ardından aynı e-postalı sosyal hesabınızla giriş yapabilirsiniz.");
+                if (!identity.EmailVerified) throw new ConflictException(existsMessage);
+                await AddLinkAsync(provider, identity, role, business.No, email);
+                return ToUser(business);
+            }
+
+            var customer = await _customers.Query().FirstOrDefaultAsync(c => c.Email == email);
+            if (customer != null)
+            {
+                if (!identity.EmailVerified) throw new ConflictException(existsMessage);
+            }
+            else
+            {
+                // 3) İlk giriş: müşteri hesabı oluşturulur. Telefon profil ekranından eklenir.
+                customer = new Customer
+                {
+                    Name = string.IsNullOrWhiteSpace(identity.Name) ? email.Split('@')[0] : identity.Name.Trim(),
+                    Email = email,
+                    PhoneCountryCode = "+90",
+                    MobileNo = string.Empty,
+                    // Tahmin edilemeyen rastgele şifre: bu hesaba yalnızca sosyal girişle girilir.
+                    PasswordHash = PasswordService.Hash(Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)))
+                };
+                await _customers.AddAsync(customer);
+            }
+            await AddLinkAsync(provider, identity, role, customer.No, email);
+            return ToUser(customer);
         }
+
+        private Task AddLinkAsync(string provider, ExternalIdentity identity, string role, int userId, string email) =>
+            _externalLogins.AddAsync(new ExternalLogin { Provider = provider, ProviderKey = identity.ProviderKey, Role = role, UserId = userId, Email = email });
 
         private static AuthUserDto ToUser(Business b) =>
             new() { Id = b.No, Role = UserRoles.Business, Name = b.Name, Email = b.Mail, CanSwitchRole = true };

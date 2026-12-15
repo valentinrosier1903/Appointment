@@ -168,7 +168,8 @@ export default function RegisterScreen() {
         <TextField label="Şifre" icon="lock-closed-outline" value={form.password} onChangeText={set('password')} secureTextEntry error={errors.password} />
 
         <Button title="Hesap oluştur" icon="person-add-outline" onPress={submit} loading={loading} style={{ marginTop: Spacing.sm }} />
-        <SocialButtons verb="kayıt ol" />
+        {/* İşletme kaydı sektör, telefon vb. ister; sosyal hesapla yalnızca müşteri hesabı açılır. */}
+        {role === 'Customer' ? <SocialButtons role="Customer" verb="kayıt ol" /> : null}
         <View style={{ height: Spacing.xl }} />
       </Screen>
     </KeyboardAvoidingView>

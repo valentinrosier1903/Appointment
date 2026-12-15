@@ -2,6 +2,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Appointment.Service.Exceptions;
+using Appointment.Service.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +37,9 @@ namespace Appointment.Tests
             {
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(Clock);
+                // Testler Google/Facebook'a gitmez: "ok|kimlik|e-posta|doğrulandı|ad" biçimindeki token geçerli sayılır.
+                services.RemoveAll<IExternalTokenValidator>();
+                services.AddSingleton<IExternalTokenValidator, FakeExternalTokenValidator>();
             });
         }
 
@@ -43,6 +48,19 @@ namespace Appointment.Tests
             base.Dispose(disposing);
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             try { File.Delete(_dbPath); } catch (IOException) { }
+        }
+    }
+
+    public class FakeExternalTokenValidator : IExternalTokenValidator
+    {
+        public static string Token(string key, string? email, bool verified = true, string name = "Sosyal Kullanıcı") =>
+            $"ok|{key}|{email}|{verified}|{name}";
+
+        public Task<ExternalIdentity> ValidateAsync(string provider, string token, CancellationToken cancellationToken = default)
+        {
+            var parts = token.Split('|');
+            if (parts.Length != 5 || parts[0] != "ok") throw new InvalidCredentialsException("Sosyal hesap doğrulanamadı.");
+            return Task.FromResult(new ExternalIdentity(parts[1], parts[2].Length == 0 ? null : parts[2], bool.Parse(parts[3]), parts[4]));
         }
     }
 

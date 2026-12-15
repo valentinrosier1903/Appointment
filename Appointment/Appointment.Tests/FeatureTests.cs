@@ -157,17 +157,78 @@ namespace Appointment.Tests
             Assert.Equal(HttpStatusCode.BadRequest, (await plain.PostAsync("/api/auth/switch-role", null)).StatusCode);
         }
 
+        private Task<HttpResponseMessage> External(string provider, string token, string role = "Customer") =>
+            _factory.CreateClient().PostJson("/api/auth/external", new { provider, token, role });
+
         [Fact]
-        public async Task External_login_reports_not_configured()
+        public async Task External_providers_are_google_and_facebook()
+        {
+            var providers = (await (await _factory.CreateClient().GetAsync("/api/auth/external/providers")).ReadEnvelope<List<ExternalProviderDto>>()).Data!;
+            Assert.Equal(new[] { "Google", "Facebook" }, providers.Select(p => p.Provider));
+            Assert.All(providers, p => Assert.True(p.Enabled));
+
+            Assert.Equal(HttpStatusCode.BadRequest, (await External("Apple", FakeExternalTokenValidator.Token("a1", "a@x.com"))).StatusCode);
+        }
+
+        [Fact]
+        public async Task External_login_creates_customer_then_reuses_it()
+        {
+            var token = FakeExternalTokenValidator.Token("g-new", "Yeni.Sosyal@Example.com", name: "Yeni Kişi");
+            var first = (await (await External("Google", token)).ReadEnvelope<AuthResponse>()).Data!;
+            Assert.Equal("Customer", first.User.Role);
+            Assert.Equal("Yeni Kişi", first.User.Name);
+            Assert.Equal("yeni.sosyal@example.com", first.User.Email);
+
+            // Aynı Google hesabı ikinci kez: yeni hesap açılmaz. Sağlayıcıdaki e-posta değişse bile bağ kimlikle kurulur.
+            var again = (await (await External("google", FakeExternalTokenValidator.Token("g-new", "baska@example.com"))).ReadEnvelope<AuthResponse>()).Data!;
+            Assert.Equal(first.User.Id, again.User.Id);
+
+            // Token çalışıyor ve profil telefonsuz oluşmuş
+            var me = (await (await _factory.CreateClient().WithToken(first.Token).GetAsync("/api/customers/me")).ReadEnvelope<CustomerDto>()).Data!;
+            Assert.Equal(string.Empty, me.MobileNo);
+        }
+
+        [Fact]
+        public async Task External_login_rejects_invalid_token_and_missing_email()
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await External("Google", "sahte")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await External("Facebook", FakeExternalTokenValidator.Token("fb-nomail", null, verified: false))).StatusCode);
+        }
+
+        [Fact]
+        public async Task External_login_links_existing_account_only_when_email_is_verified()
         {
             var client = _factory.CreateClient();
-            var providers = (await (await client.GetAsync("/api/auth/external/providers")).ReadEnvelope<List<ExternalProviderDto>>()).Data!;
-            Assert.Equal(new[] { "Google", "Facebook", "Apple" }, providers.Select(p => p.Provider));
-            Assert.All(providers, p => Assert.False(p.Enabled));
+            var registered = (await (await client.PostJson("/api/auth/register/customer", new
+            {
+                name = "Mevcut Kişi", email = "mevcut@example.com", phoneCountryCode = "+90", mobileNo = "5320000000", password = "secret1"
+            })).ReadEnvelope<AuthResponse>()).Data!;
 
-            var res = await client.PostJson("/api/auth/external", new { provider = "Google", token = "x", role = "Customer" });
-            Assert.Equal(HttpStatusCode.NotImplemented, res.StatusCode);
-            Assert.False((await res.ReadEnvelope<object>()).Success);
+            // Facebook e-postayı doğrulanmış saymaz: mevcut şifreli hesaba girilemez.
+            Assert.Equal(HttpStatusCode.Conflict, (await External("Facebook", FakeExternalTokenValidator.Token("fb-1", "mevcut@example.com", verified: false))).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await External("Google", FakeExternalTokenValidator.Token("g-unverified", "mevcut@example.com", verified: false))).StatusCode);
+
+            // Google doğrulanmış e-posta: aynı hesaba bağlanır.
+            var linked = (await (await External("Google", FakeExternalTokenValidator.Token("g-1", "mevcut@example.com"))).ReadEnvelope<AuthResponse>()).Data!;
+            Assert.Equal(registered.User.Id, linked.User.Id);
+        }
+
+        [Fact]
+        public async Task External_login_for_business_requires_registered_business()
+        {
+            var none = await External("Google", FakeExternalTokenValidator.Token("g-biz-none", "yok-isletme@example.com"), "Business");
+            Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+
+            var client = _factory.CreateClient();
+            var business = (await (await client.PostJson("/api/auth/register/business", new
+            {
+                name = "Sosyal Salon", businessSectorId = 1, mail = "sosyal-salon@example.com", phoneCountryCode = "+90",
+                phoneNumber = "2165550000", authorisedName = "Yetkili", password = "secret1"
+            })).ReadEnvelope<AuthResponse>()).Data!;
+
+            var linked = (await (await External("Google", FakeExternalTokenValidator.Token("g-biz", "sosyal-salon@example.com"), "Business")).ReadEnvelope<AuthResponse>()).Data!;
+            Assert.Equal("Business", linked.User.Role);
+            Assert.Equal(business.User.Id, linked.User.Id);
         }
     }
 }

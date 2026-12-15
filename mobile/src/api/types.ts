@@ -20,7 +20,7 @@ export interface AuthUser {
   canSwitchRole: boolean;
 }
 
-export type ExternalProvider = 'Google' | 'Facebook' | 'Apple';
+export type ExternalProvider = 'Google' | 'Facebook';
 
 export interface ExternalProviderInfo {
   provider: ExternalProvider;

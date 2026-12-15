@@ -87,11 +87,11 @@ namespace Appointment.Service.DTOs
 
     public class ExternalLoginRequest
     {
-        /// <summary>"Google", "Facebook" veya "Apple".</summary>
+        /// <summary>"Google" veya "Facebook".</summary>
         [Required]
         public string Provider { get; set; } = string.Empty;
 
-        /// <summary>Sağlayıcıdan alınan kimlik token'ı (Google/Apple: id_token, Facebook: access_token).</summary>
+        /// <summary>Sağlayıcıdan alınan kimlik token'ı (Google: id_token, Facebook: access_token).</summary>
         [Required]
         public string Token { get; set; } = string.Empty;
 

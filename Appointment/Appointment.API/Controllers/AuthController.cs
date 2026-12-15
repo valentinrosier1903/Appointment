@@ -61,7 +61,7 @@ namespace Appointment.API.Controllers
         public ServiceResponse<List<ExternalProviderDto>> ExternalProviders() =>
             ServiceResponse<List<ExternalProviderDto>>.Ok(_authService.GetExternalProviders());
 
-        /// <summary>Google / Facebook / Apple ile giriş. Sağlayıcı anahtarları tanımlanana kadar 501 döner.</summary>
+        /// <summary>Google (id_token) / Facebook (access_token) ile giriş. Sağlayıcı yapılandırılmamışsa 501 döner.</summary>
         [HttpPost("external")]
         public async Task<ServiceResponse<AuthResponse>> ExternalLogin(ExternalLoginRequest request)
         {

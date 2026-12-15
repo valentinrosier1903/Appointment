@@ -15,7 +15,7 @@ namespace Appointment.Service.Interfaces
         /// </summary>
         Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId);
 
-        /// <summary>Google / Facebook / Apple ile giriş.</summary>
+        /// <summary>Google / Facebook ile giriş.</summary>
         Task<AuthUserDto> ExternalLoginAsync(ExternalLoginRequest request);
         List<ExternalProviderDto> GetExternalProviders();
     }

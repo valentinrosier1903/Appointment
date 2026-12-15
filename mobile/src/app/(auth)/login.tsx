@@ -97,7 +97,7 @@ export default function LoginScreen() {
 
             <Button title="Giriş yap" icon="log-in-outline" onPress={submit} loading={loading} style={{ marginTop: Spacing.xs }} />
 
-            <SocialButtons verb="giriş yap" />
+            <SocialButtons role={role} verb="giriş yap" />
           </View>
 
           <View style={{ alignItems: 'center', marginVertical: Spacing.xl }}>

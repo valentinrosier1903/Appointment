@@ -98,14 +98,13 @@ cd mobile && npx expo start
 - Web'de gerçek harita yoktur; noktalar şematik bir önizlemede gösterilir.
 - İşletme konumu: İşletme → Haritadaki konum (haritaya dokun, mevcut konum ya da adresten bul).
 
-### Sosyal giriş (Google / Facebook / Apple)
+### Sosyal giriş (Google / Facebook)
 
-Butonlar ekranda hazırdır ancak sağlayıcı anahtarları tanımlanana kadar **etkin değildir**: `GET /api/auth/external/providers` hepsini `enabled: false` döner, `POST /api/auth/external` 501 verir. Etkinleştirmek için gerekenler:
+Akış: uygulama sağlayıcıdan token alır (Google: `id_token`, Facebook: `access_token`) → `POST /api/auth/external { provider, token, role }` → API token'ı doğrular ve kendi oturum token'ını döner.
 
-| Sağlayıcı | Nereden alınır | Gerekli değerler |
-| --- | --- | --- |
-| Google | [Google Cloud Console](https://console.cloud.google.com) → APIs & Services → Credentials → *OAuth client ID* | Web, iOS ve Android için birer **Client ID** (Android için paket adı `com.randevu.app` + imza SHA-1, iOS için bundle id) |
-| Facebook | [Meta for Developers](https://developers.facebook.com) → Uygulama oluştur → *Facebook Login* | **App ID**, **App Secret**, **Client Token** |
-| Apple | [Apple Developer](https://developer.apple.com/account) (ücretli üyelik) → Identifiers → App ID'de *Sign in with Apple* | **Bundle ID** (`com.randevu.app`), **Team ID**, **Key ID** ve `.p8` anahtar dosyası (web/Android için ayrıca **Services ID**) |
-
-Değerler API'de `appsettings.json` → `ExternalAuth` bölümüne (gizli olanlar ortam değişkeni / user-secrets ile, ör. `ExternalAuth__Facebook__ClientSecret`) yazılır. Ardından API'de token doğrulaması (`AuthService.ExternalLoginAsync`) ve uygulamada sağlayıcı SDK bağlantısı (`mobile/src/components/social-buttons.tsx`) tamamlanmalıdır; sosyal giriş Expo Go'da değil, geliştirme derlemesinde (`npx expo run:android|ios` veya EAS) çalışır.
+- **Yapılandırma:** API'de `Appointment.API/appsettings.json` → `ExternalAuth` (dosyada her alanın açıklaması var), uygulamada `mobile/src/constants/social.ts` ve `mobile/app.json` (Google `iosUrlScheme`, `fb<AppId>` şeması). Kimliği boş bırakılan sağlayıcı kapalı olur.
+- **Hesap eşleme:** İlk girişte müşteri hesabı otomatik açılır (telefon profilden eklenir). Aynı e-postayla şifreli hesap varsa yalnızca Google'ın *doğrulanmış* e-postasıyla o hesaba bağlanır; Facebook'ta 409 döner ve şifreyle giriş istenir. İşletme rolünde önce normal kayıt gerekir.
+- **Expo Go'da çalışmaz.** Geliştirme derlemesi gerekir: `npx expo run:android` (Android Studio kurulu olmalı) ya da `npx eas-cli build --profile development`.
+- **Google (Android):** Google Cloud'daki Android client'ın paket adı `com.randevu.app` ve SHA-1'i, derlemeyi imzalayan anahtarla aynı olmalı; aksi hâlde `DEVELOPER_ERROR` alınır.
+- **Facebook:** Meta panelinde *Facebook Login → Settings* altında Android (paket adı + key hash) ve iOS (bundle ID) platformları ekli olmalı. Uygulama "Development" modundayken yalnızca rol verilmiş hesaplar giriş yapabilir.
+- API'nin `accounts.google.com`, `www.googleapis.com` ve `graph.facebook.com` adreslerine çıkabilmesi gerekir.
