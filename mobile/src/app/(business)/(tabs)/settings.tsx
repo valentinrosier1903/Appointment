@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { api, API_URL } from '@/api';
 import { AccountSection } from '@/components/profile-section';
-import { RoleSwitchSection, ThemeSection } from '@/components/preferences';
+import { RoleSwitchHeroButton, RoleSwitchSection, ThemeSection } from '@/components/preferences';
 import { AppText, Avatar, Card, ErrorBanner, Hero, ListItem, LoadingView, Row, Screen, SectionHeader } from '@/components/ui';
 import { formatPhone } from '@/utils/phone';
 import { Spacing } from '@/constants/theme';
@@ -22,7 +22,7 @@ export default function BusinessSettingsScreen() {
       : `${openDays.length} gün açık · ${formatTime(openDays[0].startHour)}–${formatTime(openDays[0].endHour)}`;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh} hero={<Hero title="İşletme" subtitle="Profiliniz, konumunuz ve tercihleriniz" />}>
+    <Screen refreshing={refreshing} onRefresh={refresh} hero={<Hero title="İşletme" subtitle="Profiliniz, konumunuz ve tercihleriniz" right={<RoleSwitchHeroButton />} />}>
       {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
 
       {b ? (
@@ -38,6 +38,8 @@ export default function BusinessSettingsScreen() {
           </Row>
         </Card>
       ) : null}
+
+      <RoleSwitchSection />
 
       <SectionHeader title="Yönetim" />
       <Card style={{ paddingVertical: 0 }}>
@@ -58,7 +60,6 @@ export default function BusinessSettingsScreen() {
         </AppText>
       ) : null}
 
-      <RoleSwitchSection />
       <ThemeSection />
       <AccountSection />
       <AppText variant="caption" style={{ textAlign: 'center', marginBottom: Spacing.lg }}>

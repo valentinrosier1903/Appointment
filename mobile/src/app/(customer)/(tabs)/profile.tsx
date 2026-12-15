@@ -5,7 +5,7 @@ import { api, API_URL, type Customer } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { AccountSection } from '@/components/profile-section';
 import { PhoneField } from '@/components/phone-field';
-import { RoleSwitchSection, ThemeSection } from '@/components/preferences';
+import { RoleSwitchHeroButton, RoleSwitchSection, ThemeSection } from '@/components/preferences';
 import { AppText, Avatar, Button, Card, ErrorBanner, Hero, LoadingView, notify, Row, Screen, SectionHeader, TextField } from '@/components/ui';
 import { countryByDial, formatPhone, isCompletePhone } from '@/utils/phone';
 import { Spacing } from '@/constants/theme';
@@ -70,7 +70,7 @@ export default function CustomerProfileScreen() {
   if (loading) return <LoadingView />;
 
   return (
-    <Screen hero={<Hero title="Profil" subtitle="Hesabınız ve tercihleriniz" />}>
+    <Screen hero={<Hero title="Profil" subtitle="Hesabınız ve tercihleriniz" right={<RoleSwitchHeroButton />} />}>
       {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
       {data ? (
         <Card>

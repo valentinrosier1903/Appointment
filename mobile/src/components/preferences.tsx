@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { Spacing } from '@/constants/theme';
@@ -31,13 +32,16 @@ export function ThemeSection() {
   );
 }
 
-/** İşletme ↔ müşteri modu geçişi. Yalnızca user.canSwitchRole ise görünür. */
-export function RoleSwitchSection() {
+/**
+ * İşletme ↔ müşteri modu geçişi.
+ * İşletme hesabı her zaman müşteri moduna geçebilir (profil ilk geçişte oluşturulur);
+ * müşteri yalnızca bir işletmeye bağlıysa (canSwitchRole) işletme moduna dönebilir.
+ */
+export function useRoleSwitch() {
   const { user, switchRole } = useAuth();
   const [loading, setLoading] = useState(false);
-  if (!user?.canSwitchRole) return null;
-
-  const toCustomer = user.role === 'Business';
+  const toCustomer = user?.role === 'Business';
+  const available = !!user && (toCustomer || user.canSwitchRole === true);
 
   async function run() {
     if (
@@ -48,12 +52,36 @@ export function RoleSwitchSection() {
     setLoading(true);
     try {
       await switchRole();
-      // Rol değişince kök yönlendirme doğru alana (müşteri/işletme) götürür.
+      // Rol değişince alan koruması (layout) doğru sekmelere yönlendirir.
     } catch (e) {
       notify('Geçiş yapılamadı', errorMessage(e));
       setLoading(false);
     }
   }
+
+  return { available, toCustomer, loading, run };
+}
+
+/** Başlıktaki (Hero) hızlı geçiş düğmesi. */
+export function RoleSwitchHeroButton() {
+  const { available, toCustomer, loading, run } = useRoleSwitch();
+  if (!available) return null;
+  return (
+    <Pressable
+      onPress={run}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityLabel={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'}
+      style={({ pressed }) => [styles.heroSwitch, (pressed || loading) && { opacity: 0.6 }]}>
+      <Ionicons name="swap-horizontal" size={16} color="#FFFFFF" />
+      <Text style={styles.heroSwitchText}>{toCustomer ? 'Müşteri modu' : 'İşletme modu'}</Text>
+    </Pressable>
+  );
+}
+
+export function RoleSwitchSection() {
+  const { available, toCustomer, loading, run } = useRoleSwitch();
+  if (!available) return null;
 
   return (
     <View>
@@ -69,14 +97,13 @@ export function RoleSwitchSection() {
             </AppText>
           </View>
         </Row>
-        <Button
-          variant="secondary"
-          icon="swap-horizontal"
-          title={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'}
-          onPress={run}
-          loading={loading}
-        />
+        <Button icon="swap-horizontal" title={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'} onPress={run} loading={loading} />
       </Card>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  heroSwitch: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  heroSwitchText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+});
