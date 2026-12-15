@@ -41,3 +41,7 @@ example
 # generated native folders
 /ios
 /android
+
+# Üretilen native projeler (npx expo run:android / prebuild)
+/android
+/ios
