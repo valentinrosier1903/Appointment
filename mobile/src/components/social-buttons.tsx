@@ -2,7 +2,7 @@ import * as Facebook from 'expo-auth-session/providers/facebook';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { api, type ExternalProvider, type ExternalProviderInfo, type Role } from '@/api';
 import { useAuth } from '@/auth/auth-context';
@@ -24,6 +24,16 @@ const PROVIDERS: { id: ExternalProvider; Logo: typeof GoogleLogo }[] = [
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 /**
+ * Tarayıcı, https ya da localhost olmayan adreslerde (ör. http://192.168.1.53:8081) WebCrypto'yu kapatır.
+ * Facebook isteği daha ekran açılırken hazırlanır ve PKCE ile nonce üretimi orada hata verir. O adreslerde
+ * ikisi de üretilmez; bu istek hiç gönderilmez, düğmeye basılınca giriş yerine açıklama gösterilir.
+ */
+const isInsecureWeb = Platform.OS === 'web' && !globalThis.crypto?.subtle;
+const FACEBOOK_REQUEST = isInsecureWeb
+  ? { clientId: FACEBOOK_APP_ID, usePKCE: false, extraParams: { nonce: 'kullanilmiyor' } }
+  : { clientId: FACEBOOK_APP_ID };
+
+/**
  * Google / Facebook ile giriş.
  * Akış: sağlayıcıdan token alınır (Google: id_token, Facebook: access_token) → POST /api/auth/external
  * → API token'ı doğrular ve kendi oturum token'ını döner. `role` hangi hesap türüyle girileceğini belirler.
@@ -33,7 +43,7 @@ export function SocialButtons({ role, verb = 'giriş yap' }: { role: Role; verb?
   const { externalLogin } = useAuth();
   const [providers, setProviders] = useState<ExternalProviderInfo[] | null>(null);
   const [busy, setBusy] = useState<ExternalProvider | null>(null);
-  const [, , promptFacebook] = Facebook.useAuthRequest({ clientId: FACEBOOK_APP_ID });
+  const [, , promptFacebook] = Facebook.useAuthRequest(FACEBOOK_REQUEST);
 
   useEffect(() => {
     api.auth.externalProviders().then(setProviders).catch(() => setProviders([]));
@@ -42,6 +52,8 @@ export function SocialButtons({ role, verb = 'giriş yap' }: { role: Role; verb?
   async function getFacebookToken(): Promise<SocialTokenResult> {
     if (isExpoGo)
       return { status: 'unavailable', message: 'Facebook ile giriş Expo Go içinde çalışmaz; uygulamanın geliştirme derlemesi (development build) gerekir.' };
+    if (isInsecureWeb)
+      return { status: 'unavailable', message: 'Facebook ile giriş yalnızca güvenli (https) adreste çalışır. E-posta ve şifrenizle devam edebilirsiniz.' };
     const result = await promptFacebook();
     if (result.type === 'success') {
       const token = result.authentication?.accessToken ?? result.params.access_token;
