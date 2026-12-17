@@ -71,6 +71,33 @@ namespace Appointment.Service.DTOs
         public string NewPassword { get; set; } = string.Empty;
     }
 
+    public class ForgotPasswordRequest
+    {
+        [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz.")]
+        public string Email { get; set; } = string.Empty;
+
+        /// <summary>"Business" veya "Customer".</summary>
+        [Required(ErrorMessage = "Rol zorunludur.")]
+        public string Role { get; set; } = string.Empty;
+    }
+
+    public class ResetPasswordRequest
+    {
+        [Required(ErrorMessage = "E-posta zorunludur.")]
+        public string Email { get; set; } = string.Empty;
+
+        /// <summary>"Business" veya "Customer".</summary>
+        [Required(ErrorMessage = "Rol zorunludur.")]
+        public string Role { get; set; } = string.Empty;
+
+        /// <summary>E-postayla gönderilen 6 haneli kod.</summary>
+        [Required(ErrorMessage = "Doğrulama kodu zorunludur.")]
+        public string Code { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Yeni şifre zorunludur."), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+        public string NewPassword { get; set; } = string.Empty;
+    }
+
     /// <summary>Kimliği doğrulanmış kullanıcı. Token API katmanında üretilir.</summary>
     public class AuthUserDto
     {

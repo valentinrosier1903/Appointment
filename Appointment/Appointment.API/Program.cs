@@ -18,6 +18,8 @@ builder.Services.Configure<AppointmentOptions>(configuration.GetSection(Appointm
 builder.Services.Configure<ExternalAuthOptions>(configuration.GetSection(ExternalAuthOptions.SectionName));
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<Appointment.Service.Interfaces.IExternalTokenValidator, ExternalTokenValidator>();
+builder.Services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+builder.Services.AddSingleton<Appointment.Service.Interfaces.IEmailSender, SmtpEmailSender>();
 
 // JWT
 var jwtSection = configuration.GetSection(JwtOptions.SectionName);
@@ -79,6 +81,7 @@ builder.Services
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        options.JsonSerializerOptions.Converters.Add(new FlexibleTimeOnlyConverter());
         options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     })
     .ConfigureApiBehaviorOptions(options =>
@@ -86,9 +89,15 @@ builder.Services
         // Model doğrulama hataları da ServiceResponse zarfında dönsün.
         options.InvalidModelStateResponseFactory = context =>
         {
-            var errors = context.ModelState
-                .Where(e => e.Value?.Errors.Count > 0)
-                .ToDictionary(
+            // Gövde JSON'u okunamadığında anahtarlar "$.alan" biçiminde gelir ve framework ayrıca
+            // İngilizce bir "request field is required" hatası ekler. Bunlar anlaşılır tek mesaja çevrilir.
+            var failed = context.ModelState.Where(e => e.Value?.Errors.Count > 0).ToList();
+            var jsonErrors = failed.Where(e => e.Key.StartsWith('$')).ToList();
+            var errors = jsonErrors.Count > 0
+                ? jsonErrors.ToDictionary(
+                    e => JsonFieldName(e.Key),
+                    e => new[] { $"'{JsonFieldName(e.Key)}' alanının biçimi geçersiz." })
+                : failed.ToDictionary(
                     e => string.IsNullOrEmpty(e.Key) ? "request" : char.ToLowerInvariant(e.Key[0]) + e.Key[1..],
                     e => e.Value!.Errors.Select(x => string.IsNullOrEmpty(x.ErrorMessage) ? "Geçersiz değer." : x.ErrorMessage).ToArray());
             var first = errors.Values.SelectMany(v => v).FirstOrDefault() ?? "Geçersiz istek.";
@@ -137,6 +146,15 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescri
 
 await app.InitializeDatabaseAsync();
 app.Run();
+
+// "$.startHour" → "startHour", "$[0].endHour" → "endHour", "$" → "request"
+static string JsonFieldName(string key)
+{
+    var name = key[(key.LastIndexOf('.') + 1)..].TrimStart('$');
+    var bracket = name.IndexOf('[');
+    if (bracket >= 0) name = name[..bracket];
+    return name.Length == 0 ? "request" : name;
+}
 
 // WebApplicationFactory ile entegrasyon testleri için
 public partial class Program { }

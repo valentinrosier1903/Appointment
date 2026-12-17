@@ -124,6 +124,23 @@ namespace Appointment.API.Controllers
             return ServiceResponse<bool>.Ok(true, "Çalışan silindi.");
         }
 
+        /// <summary>Çalışanın izin (off) saatleri. from verilmezse bugünden itibaren.</summary>
+        [HttpGet("employees/{employeeId:int}/time-offs")]
+        public async Task<ServiceResponse<List<EmployeeTimeOffDto>>> GetTimeOffs(int employeeId, [FromQuery] DateOnly? from = null) =>
+            ServiceResponse<List<EmployeeTimeOffDto>>.Ok(await _employeeService.GetTimeOffsAsync(BusinessId, employeeId, from));
+
+        /// <summary>Çalışanın belirli bir günde randevu alamayacağı saat aralığını ekler.</summary>
+        [HttpPost("employees/{employeeId:int}/time-offs")]
+        public async Task<ServiceResponse<EmployeeTimeOffDto>> AddTimeOff(int employeeId, SaveEmployeeTimeOffRequest request) =>
+            ServiceResponse<EmployeeTimeOffDto>.Ok(await _employeeService.AddTimeOffAsync(BusinessId, employeeId, request), "İzin eklendi.");
+
+        [HttpDelete("employees/{employeeId:int}/time-offs/{timeOffId:int}")]
+        public async Task<ServiceResponse<bool>> DeleteTimeOff(int employeeId, int timeOffId)
+        {
+            await _employeeService.DeleteTimeOffAsync(BusinessId, employeeId, timeOffId);
+            return ServiceResponse<bool>.Ok(true, "İzin silindi.");
+        }
+
         #endregion
 
         #region Müşteriler ve randevular

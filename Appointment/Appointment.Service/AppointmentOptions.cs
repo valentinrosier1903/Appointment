@@ -9,5 +9,8 @@ namespace Appointment.Service
 
         /// <summary>"Bugün" ve "şu an" bu saat dilimine göre hesaplanır.</summary>
         public string TimeZoneId { get; set; } = "Europe/Istanbul";
+
+        /// <summary>Bugünden en fazla kaç gün sonrasına randevu alınabilir.</summary>
+        public int MaxAdvanceDays { get; set; } = 90;
     }
 }

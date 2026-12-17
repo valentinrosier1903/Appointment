@@ -32,6 +32,8 @@ namespace Appointment.Service.DTOs
         public string? City { get; set; }
         public string? Notes { get; set; }
         public string? ProfileImagePath { get; set; }
+        /// <summary>Tamamladığı randevulardan aldığı komisyon yüzdesi (0–100).</summary>
+        public decimal CommissionRate { get; set; }
         public List<int> ServiceIds { get; set; } = new();
         public EmployeePermissionDto Permission { get; set; } = new();
     }
@@ -49,8 +51,30 @@ namespace Appointment.Service.DTOs
         [MaxLength(100)] public string? City { get; set; }
         [MaxLength(1000)] public string? Notes { get; set; }
         [MaxLength(500)] public string? ProfileImagePath { get; set; }
+        [Range(0, 100, ErrorMessage = "Komisyon oranı 0 ile 100 arasında olmalıdır.")] public decimal CommissionRate { get; set; }
         public List<int> ServiceIds { get; set; } = new();
         public EmployeePermissionDto Permission { get; set; } = new();
+    }
+
+    /// <summary>Çalışanın randevu alamayacağı saat aralığı.</summary>
+    public class EmployeeTimeOffDto
+    {
+        public int No { get; set; }
+        public int EmployeeId { get; set; }
+        public DateOnly Date { get; set; }
+        public TimeOnly StartHour { get; set; }
+        public TimeOnly EndHour { get; set; }
+        public string? Note { get; set; }
+    }
+
+    public class SaveEmployeeTimeOffRequest
+    {
+        public DateOnly Date { get; set; }
+        public TimeOnly StartHour { get; set; }
+        public TimeOnly EndHour { get; set; }
+
+        [MaxLength(200)]
+        public string? Note { get; set; }
     }
 
     public class CustomerDto

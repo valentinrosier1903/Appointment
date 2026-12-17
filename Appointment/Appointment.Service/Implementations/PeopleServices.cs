@@ -16,12 +16,24 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<Employee> _employeeRepository;
         private readonly IRepository<EmployeesService> _employeeServiceRepository;
         private readonly IRepository<BusinessService> _serviceRepository;
+        private readonly IRepository<EmployeeTimeOff> _timeOffRepository;
+        private readonly IRepository<BusinessAppointment> _appointmentRepository;
+        private readonly IAppClock _clock;
 
-        public EmployeeService(IRepository<Employee> employeeRepository, IRepository<EmployeesService> employeeServiceRepository, IRepository<BusinessService> serviceRepository)
+        public EmployeeService(
+            IRepository<Employee> employeeRepository,
+            IRepository<EmployeesService> employeeServiceRepository,
+            IRepository<BusinessService> serviceRepository,
+            IRepository<EmployeeTimeOff> timeOffRepository,
+            IRepository<BusinessAppointment> appointmentRepository,
+            IAppClock clock)
         {
             _employeeRepository = employeeRepository;
             _employeeServiceRepository = employeeServiceRepository;
             _serviceRepository = serviceRepository;
+            _timeOffRepository = timeOffRepository;
+            _appointmentRepository = appointmentRepository;
+            _clock = clock;
         }
 
         public async Task<List<EmployeeDto>> GetByBusinessAsync(int businessId)
@@ -69,6 +81,63 @@ namespace Appointment.Service.Implementations
         {
             var employee = await GetOwnedAsync(businessId, employeeId);
             await _employeeRepository.DeleteAsync(employee);
+        }
+
+        public async Task<List<EmployeeTimeOffDto>> GetTimeOffsAsync(int businessId, int employeeId, DateOnly? from = null)
+        {
+            await GetOwnedAsync(businessId, employeeId);
+            var start = from ?? _clock.Today;
+            var list = await _timeOffRepository.Query().AsNoTracking()
+                .Where(o => o.EmployeeId == employeeId && o.Date >= start)
+                .ToListAsync();
+            // TimeOnly sıralaması her sağlayıcıda SQL'e çevrilmediği için bellekte sıralanır.
+            return list.OrderBy(o => o.Date).ThenBy(o => o.StartHour).Select(o => o.ToDto()).ToList();
+        }
+
+        public async Task<EmployeeTimeOffDto> AddTimeOffAsync(int businessId, int employeeId, SaveEmployeeTimeOffRequest request)
+        {
+            var employee = await GetOwnedAsync(businessId, employeeId);
+
+            if (request.StartHour >= request.EndHour)
+                throw new BusinessRuleException("Başlangıç saati bitiş saatinden önce olmalıdır.");
+            if (request.Date.ToDateTime(request.EndHour) <= _clock.Now)
+                throw new BusinessRuleException("Geçmiş bir zaman için izin eklenemez.");
+
+            var sameDay = await _timeOffRepository.Query().AsNoTracking()
+                .Where(o => o.EmployeeId == employeeId && o.Date == request.Date)
+                .ToListAsync();
+            if (sameDay.Any(o => o.Overlaps(request.StartHour, request.EndHour)))
+                throw new ConflictException("Bu aralıkla çakışan bir izin zaten var.");
+
+            // Verilmiş randevular sessizce karşılıksız kalmasın: önce onlar çözülmeli.
+            var appointments = await _appointmentRepository.Query().AsNoTracking()
+                .Where(a => a.EmployeeId == employeeId
+                            && a.AppointmentDate == request.Date
+                            && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Approved))
+                .ToListAsync();
+            var clashing = appointments.Count(a => a.Overlaps(request.StartHour, request.EndHour));
+            if (clashing > 0)
+                throw new ConflictException(
+                    $"{employee.FullName} için bu aralıkta {clashing} randevu var. Önce bu randevuları iptal edin ya da başka bir saat aralığı seçin.");
+
+            var timeOff = new EmployeeTimeOff
+            {
+                EmployeeId = employeeId,
+                Date = request.Date,
+                StartHour = request.StartHour,
+                EndHour = request.EndHour,
+                Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim()
+            };
+            await _timeOffRepository.AddAsync(timeOff);
+            return timeOff.ToDto();
+        }
+
+        public async Task DeleteTimeOffAsync(int businessId, int employeeId, int timeOffId)
+        {
+            await GetOwnedAsync(businessId, employeeId);
+            var timeOff = await _timeOffRepository.Query().FirstOrDefaultAsync(o => o.No == timeOffId && o.EmployeeId == employeeId)
+                ?? throw new NotFoundException("İzin kaydı bulunamadı.");
+            await _timeOffRepository.DeleteAsync(timeOff);
         }
 
         private IQueryable<Employee> WithDetails() =>

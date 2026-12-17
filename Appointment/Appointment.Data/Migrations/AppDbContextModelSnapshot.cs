@@ -39,6 +39,10 @@ namespace Appointment.Data.Migrations
                     b.Property<int>("BusinessServiceId")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -132,6 +136,43 @@ namespace Appointment.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Businesses");
+                });
+
+            modelBuilder.Entity("Appointment.Core.Aggregates.Business.BusinessExpense", b =>
+                {
+                    b.Property<int>("No")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("BusinessId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("No");
+
+                    b.HasIndex("BusinessId", "Date");
+
+                    b.ToTable("BusinessExpenses");
                 });
 
             modelBuilder.Entity("Appointment.Core.Aggregates.Business.BusinessInfo", b =>
@@ -481,6 +522,10 @@ namespace Appointment.Data.Migrations
                     b.Property<string>("City")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<string>("Country")
                         .HasColumnType("nvarchar(max)");
 
@@ -562,6 +607,40 @@ namespace Appointment.Data.Migrations
                     b.ToTable("EmployeePermissions");
                 });
 
+            modelBuilder.Entity("Appointment.Core.Aggregates.Employee.EmployeeTimeOff", b =>
+                {
+                    b.Property<int>("No")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("EndHour")
+                        .HasColumnType("time");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<TimeOnly>("StartHour")
+                        .HasColumnType("time");
+
+                    b.HasKey("No");
+
+                    b.HasIndex("EmployeeId", "Date");
+
+                    b.ToTable("EmployeeTimeOffs");
+                });
+
             modelBuilder.Entity("Appointment.Core.Aggregates.Employee.EmployeesService", b =>
                 {
                     b.Property<int>("No")
@@ -630,6 +709,84 @@ namespace Appointment.Data.Migrations
                     b.ToTable("ExternalLogins");
                 });
 
+            modelBuilder.Entity("Appointment.Core.Common.PasswordResetCode", b =>
+                {
+                    b.Property<int>("No")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("No");
+
+                    b.HasIndex("Role", "UserId");
+
+                    b.ToTable("PasswordResetCodes");
+                });
+
+            modelBuilder.Entity("Appointment.Core.Common.UserNotification", b =>
+                {
+                    b.Property<int>("No")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
+
+                    b.Property<int?>("AppointmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("No");
+
+                    b.HasIndex("Role", "UserId", "IsRead");
+
+                    b.ToTable("UserNotifications");
+                });
+
             modelBuilder.Entity("Appointment.Core.Aggregates.Appointment.BusinessAppointment", b =>
                 {
                     b.HasOne("Appointment.Core.Aggregates.Business.Business", "Business")
@@ -673,6 +830,15 @@ namespace Appointment.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("BusinessSector");
+                });
+
+            modelBuilder.Entity("Appointment.Core.Aggregates.Business.BusinessExpense", b =>
+                {
+                    b.HasOne("Appointment.Core.Aggregates.Business.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Appointment.Core.Aggregates.Business.BusinessInfo", b =>
@@ -741,6 +907,15 @@ namespace Appointment.Data.Migrations
                     b.HasOne("Appointment.Core.Aggregates.Employee.Employee", null)
                         .WithOne("EmployeePermission")
                         .HasForeignKey("Appointment.Core.Aggregates.Employee.EmployeePermission", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Appointment.Core.Aggregates.Employee.EmployeeTimeOff", b =>
+                {
+                    b.HasOne("Appointment.Core.Aggregates.Employee.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

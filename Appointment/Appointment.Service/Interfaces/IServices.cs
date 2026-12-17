@@ -11,6 +11,15 @@ namespace Appointment.Service.Interfaces
         Task ChangePasswordAsync(string role, int userId, ChangePasswordRequest request);
 
         /// <summary>
+        /// Hesap varsa e-postasına tek kullanımlık şifre sıfırlama kodu gönderir.
+        /// Hesabın var olup olmadığı belli olmasın diye her durumda sessizce döner.
+        /// </summary>
+        Task RequestPasswordResetAsync(ForgotPasswordRequest request);
+
+        /// <summary>Kodu doğrular, şifreyi değiştirir ve kullanıcıyı döner (doğrudan giriş için).</summary>
+        Task<AuthUserDto> ResetPasswordAsync(ResetPasswordRequest request);
+
+        /// <summary>
         /// İşletme → bağlı müşteri profiline (yoksa oluşturur), bağlı müşteri profili → işletmesine geçer.
         /// </summary>
         Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId);
@@ -63,6 +72,35 @@ namespace Appointment.Service.Interfaces
         Task<EmployeeDto> CreateEmployeeAsync(int businessId, SaveEmployeeRequest request);
         Task<EmployeeDto> UpdateEmployeeAsync(int businessId, int employeeId, SaveEmployeeRequest request);
         Task DeleteEmployeeAsync(int businessId, int employeeId);
+
+        /// <summary>Çalışanın bugünden itibaren (ya da verilen tarihten sonraki) izin saatleri.</summary>
+        Task<List<EmployeeTimeOffDto>> GetTimeOffsAsync(int businessId, int employeeId, DateOnly? from = null);
+        Task<EmployeeTimeOffDto> AddTimeOffAsync(int businessId, int employeeId, SaveEmployeeTimeOffRequest request);
+        Task DeleteTimeOffAsync(int businessId, int employeeId, int timeOffId);
+    }
+
+    public interface INotificationService
+    {
+        Task NotifyAsync(string role, int userId, string title, string body, int? appointmentId = null);
+        /// <summary>Son bildirimler, yeniden eskiye.</summary>
+        Task<List<NotificationDto>> GetAsync(string role, int userId);
+        Task<int> GetUnreadCountAsync(string role, int userId);
+        Task MarkAllReadAsync(string role, int userId);
+    }
+
+    public interface IFinanceService
+    {
+        /// <summary>Tarih verilmezse içinde bulunulan ay.</summary>
+        Task<FinanceSummaryDto> GetSummaryAsync(int businessId, DateOnly? from, DateOnly? to);
+        Task<List<ExpenseDto>> GetExpensesAsync(int businessId, DateOnly? from, DateOnly? to);
+        Task<ExpenseDto> AddExpenseAsync(int businessId, SaveExpenseRequest request);
+        Task DeleteExpenseAsync(int businessId, int expenseId);
+    }
+
+    /// <summary>E-posta gönderimi. SMTP yapılandırılmamışsa API katmanı iletiyi yalnızca log'a yazar.</summary>
+    public interface IEmailSender
+    {
+        Task SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default);
     }
 
     public interface ICustomerService

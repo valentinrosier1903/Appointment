@@ -12,6 +12,7 @@ namespace Appointment.Data.Configurations
             builder.HasKey(b => b.No);
             builder.Property(b => b.FirstName).IsRequired().HasMaxLength(100);
             builder.Property(b => b.LastName).HasMaxLength(100);
+            builder.Property(b => b.CommissionRate).HasPrecision(5, 2);
             builder.Ignore(b => b.FullName);
 
             builder.HasOne(e => e.EmployeePermission)
@@ -46,6 +47,20 @@ namespace Appointment.Data.Configurations
                    .WithMany()
                    .HasForeignKey(b => b.BusinessServiceId)
                    .OnDelete(DeleteBehavior.NoAction);
+        }
+    }
+
+    public class EmployeeTimeOffConfiguration : IEntityTypeConfiguration<EmployeeTimeOff>
+    {
+        public void Configure(EntityTypeBuilder<EmployeeTimeOff> builder)
+        {
+            builder.HasKey(b => b.No);
+            builder.Property(b => b.Note).HasMaxLength(200);
+            builder.HasIndex(b => new { b.EmployeeId, b.Date });
+            builder.HasOne<Employee>()
+                   .WithMany()
+                   .HasForeignKey(b => b.EmployeeId)
+                   .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

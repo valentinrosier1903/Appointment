@@ -18,6 +18,7 @@ namespace Appointment.Tests
         // İstanbul saatiyle 7 Ocak 2030 Pazartesi 09:00.
         public static readonly DateTimeOffset Now = new(2030, 1, 7, 6, 0, 0, TimeSpan.Zero);
         public FakeTimeProvider Clock { get; } = new(Now);
+        public FakeEmailSender Emails { get; } = new();
         private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"appointment-test-{Guid.NewGuid():N}.db");
 
         public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -40,6 +41,8 @@ namespace Appointment.Tests
                 // Testler Google/Facebook'a gitmez: "ok|kimlik|e-posta|doğrulandı|ad" biçimindeki token geçerli sayılır.
                 services.RemoveAll<IExternalTokenValidator>();
                 services.AddSingleton<IExternalTokenValidator, FakeExternalTokenValidator>();
+                services.RemoveAll<IEmailSender>();
+                services.AddSingleton<IEmailSender>(Emails);
             });
         }
 
@@ -61,6 +64,28 @@ namespace Appointment.Tests
             var parts = token.Split('|');
             if (parts.Length != 5 || parts[0] != "ok") throw new InvalidCredentialsException("Sosyal hesap doğrulanamadı.");
             return Task.FromResult(new ExternalIdentity(parts[1], parts[2].Length == 0 ? null : parts[2], bool.Parse(parts[3]), parts[4]));
+        }
+    }
+
+    /// <summary>Gönderilen e-postaları bellekte tutar; testler kodu buradan okur.</summary>
+    public class FakeEmailSender : IEmailSender
+    {
+        public List<(string To, string Subject, string Body)> Sent { get; } = new();
+
+        public Task SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default)
+        {
+            lock (Sent) Sent.Add((to, subject, body));
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Adrese gönderilen son e-postadaki 6 haneli kod.</summary>
+        public string LastCodeFor(string email)
+        {
+            lock (Sent)
+            {
+                var body = Sent.Last(m => string.Equals(m.To, email, StringComparison.OrdinalIgnoreCase)).Body;
+                return System.Text.RegularExpressions.Regex.Match(body, @"\b\d{6}\b").Value;
+            }
         }
     }
 

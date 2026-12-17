@@ -14,6 +14,11 @@ namespace Appointment.Core.Aggregates.Appointment
         public TimeOnly EndHour { get; set; }
         public string? Notes { get; set; }
         public decimal Price { get; set; }
+        /// <summary>
+        /// Randevu tamamlandığında çalışanın o andaki oranıyla hesaplanan komisyon.
+        /// Oran sonradan değişse de geçmiş kayıtlar değişmez.
+        /// </summary>
+        public decimal CommissionAmount { get; set; }
         public AppointmentStatus Status { get; set; } = AppointmentStatus.Pending;
 
         public Business.Business? Business { get; set; }

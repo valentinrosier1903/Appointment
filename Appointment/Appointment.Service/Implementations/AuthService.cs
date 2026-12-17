@@ -16,19 +16,32 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<BusinessSector> _sectors;
         private readonly IRepository<Customer> _customers;
         private readonly IRepository<ExternalLogin> _externalLogins;
+        private readonly IRepository<PasswordResetCode> _resetCodes;
         private readonly IExternalTokenValidator _tokenValidator;
+        private readonly IEmailSender _emailSender;
+        private readonly TimeProvider _timeProvider;
         private readonly ExternalAuthOptions _externalAuth;
+
+        private const int ResetCodeMinutes = 15;
+        private const int ResetCodeMaxAttempts = 5;
+        private static readonly TimeSpan ResetResendInterval = TimeSpan.FromSeconds(60);
 
         public AuthService(
             IRepository<Business> businesses,
             IRepository<BusinessSector> sectors,
             IRepository<Customer> customers,
             IRepository<ExternalLogin> externalLogins,
+            IRepository<PasswordResetCode> resetCodes,
             IExternalTokenValidator tokenValidator,
+            IEmailSender emailSender,
+            TimeProvider timeProvider,
             IOptions<ExternalAuthOptions> externalAuth)
         {
             _externalLogins = externalLogins;
+            _resetCodes = resetCodes;
             _tokenValidator = tokenValidator;
+            _emailSender = emailSender;
+            _timeProvider = timeProvider;
             _businesses = businesses;
             _sectors = sectors;
             _customers = customers;
@@ -109,32 +122,116 @@ namespace Appointment.Service.Implementations
                 var business = await _businesses.GetByIdAsync(userId) ?? throw new NotFoundException("İşletme bulunamadı.");
                 if (!PasswordService.Verify(business.PasswordHash, request.CurrentPassword))
                     throw new BusinessRuleException("Mevcut şifre hatalı.");
-                business.PasswordHash = PasswordService.Hash(request.NewPassword);
-                await _businesses.UpdateAsync(business);
-                var profile = await _customers.Query().FirstOrDefaultAsync(c => c.LinkedBusinessId == business.No);
-                if (profile != null)
-                {
-                    profile.PasswordHash = business.PasswordHash;
-                    await _customers.UpdateAsync(profile);
-                }
+                await SetPasswordAsync(business, request.NewPassword);
                 return;
             }
 
             var customer = await _customers.GetByIdAsync(userId) ?? throw new NotFoundException("Kullanıcı bulunamadı.");
             if (!PasswordService.Verify(customer.PasswordHash, request.CurrentPassword))
                 throw new BusinessRuleException("Mevcut şifre hatalı.");
-            customer.PasswordHash = PasswordService.Hash(request.NewPassword);
-            await _customers.UpdateAsync(customer);
-            if (customer.LinkedBusinessId != null)
+            await SetPasswordAsync(customer, request.NewPassword);
+        }
+
+        public async Task RequestPasswordResetAsync(ForgotPasswordRequest request)
+        {
+            var role = ResolveRole(request.Role);
+            var email = NormalizeEmail(request.Email);
+
+            int? userId = role == UserRoles.Business
+                ? (await _businesses.Query().AsNoTracking().FirstOrDefaultAsync(b => b.Mail == email))?.No
+                : (await _customers.Query().AsNoTracking().FirstOrDefaultAsync(c => c.Email == email))?.No;
+            // Hesap yoksa da aynı yanıt döner; aksi hâlde kayıtlı e-postalar bu uçtan öğrenilebilirdi.
+            if (userId == null) return;
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var existing = await _resetCodes.Query().Where(c => c.Role == role && c.UserId == userId).ToListAsync();
+            // Art arda isteklerle e-posta kutusu doldurulmasın.
+            if (existing.Any(c => c.CreatedAt > now - ResetResendInterval)) return;
+            _resetCodes.RemoveRange(existing);
+
+            var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+            await _resetCodes.AddAsync(new PasswordResetCode
             {
-                var linked = await _businesses.GetByIdAsync(customer.LinkedBusinessId.Value);
-                if (linked != null)
-                {
-                    linked.PasswordHash = customer.PasswordHash;
-                    await _businesses.UpdateAsync(linked);
-                }
+                Role = role,
+                UserId = userId.Value,
+                CodeHash = PasswordService.Hash(code),
+                CreatedAt = now,
+                ExpiresAt = now.AddMinutes(ResetCodeMinutes)
+            });
+
+            await _emailSender.SendAsync(email, "Randevu şifre sıfırlama kodunuz",
+                $"Şifrenizi sıfırlamak için doğrulama kodunuz: {code}\n\n" +
+                $"Kod {ResetCodeMinutes} dakika geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.");
+        }
+
+        public async Task<AuthUserDto> ResetPasswordAsync(ResetPasswordRequest request)
+        {
+            // Hesap yok / kod yok / kod yanlış ayrımı yapılmaz: tek mesaj.
+            const string invalid = "Kod hatalı veya süresi dolmuş. Lütfen yeni bir kod isteyin.";
+            var role = ResolveRole(request.Role);
+            var email = NormalizeEmail(request.Email);
+
+            var business = role == UserRoles.Business ? await _businesses.Query().FirstOrDefaultAsync(b => b.Mail == email) : null;
+            var customer = role == UserRoles.Customer ? await _customers.Query().FirstOrDefaultAsync(c => c.Email == email) : null;
+            var userId = business?.No ?? customer?.No ?? throw new BusinessRuleException(invalid);
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var entry = await _resetCodes.Query()
+                .Where(c => c.Role == role && c.UserId == userId)
+                .OrderByDescending(c => c.No)
+                .FirstOrDefaultAsync();
+            if (entry == null || entry.ExpiresAt <= now || entry.FailedAttempts >= ResetCodeMaxAttempts)
+                throw new BusinessRuleException(invalid);
+
+            if (!PasswordService.Verify(entry.CodeHash, request.Code.Trim()))
+            {
+                // 6 haneli kod deneme-yanılmayla bulunamasın.
+                entry.FailedAttempts++;
+                await _resetCodes.UpdateAsync(entry);
+                throw new BusinessRuleException(invalid);
+            }
+
+            await _resetCodes.DeleteAsync(entry);
+            if (business != null)
+            {
+                await SetPasswordAsync(business, request.NewPassword);
+                return ToUser(business);
+            }
+            await SetPasswordAsync(customer!, request.NewPassword);
+            return ToUser(customer!);
+        }
+
+        /// <summary>İşletme şifresini ve varsa bağlı müşteri profilinin şifresini birlikte değiştirir.</summary>
+        private async Task SetPasswordAsync(Business business, string newPassword)
+        {
+            business.PasswordHash = PasswordService.Hash(newPassword);
+            await _businesses.UpdateAsync(business);
+            var profile = await _customers.Query().FirstOrDefaultAsync(c => c.LinkedBusinessId == business.No);
+            if (profile != null)
+            {
+                profile.PasswordHash = business.PasswordHash;
+                await _customers.UpdateAsync(profile);
             }
         }
+
+        /// <summary>Müşteri şifresini ve bir işletmenin müşteri profiliyse o işletmenin şifresini birlikte değiştirir.</summary>
+        private async Task SetPasswordAsync(Customer customer, string newPassword)
+        {
+            customer.PasswordHash = PasswordService.Hash(newPassword);
+            await _customers.UpdateAsync(customer);
+            if (customer.LinkedBusinessId == null) return;
+            var linked = await _businesses.GetByIdAsync(customer.LinkedBusinessId.Value);
+            if (linked != null)
+            {
+                linked.PasswordHash = customer.PasswordHash;
+                await _businesses.UpdateAsync(linked);
+            }
+        }
+
+        private static string ResolveRole(string role) =>
+            string.Equals(role, UserRoles.Business, StringComparison.OrdinalIgnoreCase) ? UserRoles.Business
+            : string.Equals(role, UserRoles.Customer, StringComparison.OrdinalIgnoreCase) ? UserRoles.Customer
+            : throw new BusinessRuleException("Rol 'Business' veya 'Customer' olmalıdır.");
 
         public async Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId)
         {

@@ -17,7 +17,8 @@ namespace Appointment.Service.Implementations
     ///  - İşletmenin çalışanı yoksa işletme aynı anda tek randevu alır.
     ///  - Çalışan varsa hizmeti verebilen en az bir çalışan o aralıkta boş olmalı
     ///    (çalışan seçildiyse yalnızca o çalışan kontrol edilir).
-    ///  - Geçmiş tarih/saatler listelenmez.
+    ///  - Çalışanın izin (off) saatleriyle çakışan aralıklarda o çalışan müsait sayılmaz.
+    ///  - Geçmiş tarih/saatler ve MaxAdvanceDays'ten ilerideki günler listelenmez.
     /// </summary>
     public class AvailabilityService : IAvailabilityService
     {
@@ -25,6 +26,7 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<BusinessWorkDateHour> _workHourRepository;
         private readonly IRepository<Employee> _employeeRepository;
         private readonly IRepository<BusinessAppointment> _appointmentRepository;
+        private readonly IRepository<EmployeeTimeOff> _timeOffRepository;
         private readonly IAppClock _clock;
         private readonly AppointmentOptions _options;
 
@@ -33,6 +35,7 @@ namespace Appointment.Service.Implementations
             IRepository<BusinessWorkDateHour> workHourRepository,
             IRepository<Employee> employeeRepository,
             IRepository<BusinessAppointment> appointmentRepository,
+            IRepository<EmployeeTimeOff> timeOffRepository,
             IAppClock clock,
             IOptions<AppointmentOptions> options)
         {
@@ -40,6 +43,7 @@ namespace Appointment.Service.Implementations
             _workHourRepository = workHourRepository;
             _employeeRepository = employeeRepository;
             _appointmentRepository = appointmentRepository;
+            _timeOffRepository = timeOffRepository;
             _clock = clock;
             _options = options.Value;
         }
@@ -56,6 +60,12 @@ namespace Appointment.Service.Implementations
         /// </summary>
         internal async Task<(BusinessService Service, int? EmployeeId)> ReserveAsync(int businessId, int serviceId, DateOnly date, TimeOnly start, int? employeeId)
         {
+            // Müsaitlik listesinde zaten yoklar; burada nedenini açıkça söylemek için ayrıca kontrol edilir.
+            if (date.ToDateTime(start) <= _clock.Now)
+                throw new BusinessRuleException("Geçmiş bir tarih veya saate randevu alınamaz.");
+            if (date > LastBookableDate)
+                throw new BusinessRuleException($"En fazla {MaxAdvanceDays} gün sonrasına randevu alınabilir.");
+
             var plan = await BuildPlanAsync(businessId, serviceId, date, employeeId);
             var slot = plan.Slots.FirstOrDefault(s => s.Start == start);
             if (slot == default)
@@ -71,7 +81,7 @@ namespace Appointment.Service.Implementations
 
             var plan = new SlotPlan(service);
             var today = _clock.Today;
-            if (date < today) return plan;
+            if (date < today || date > LastBookableDate) return plan;
 
             var workHour = await _workHourRepository.Query().AsNoTracking()
                 .FirstOrDefaultAsync(w => w.BusinessId == businessId && w.DayOfWeek == date.DayOfWeek);
@@ -105,6 +115,12 @@ namespace Appointment.Service.Implementations
                 .Select(a => new { a.EmployeeId, a.StartHour, a.EndHour })
                 .ToListAsync();
 
+            var timeOffs = candidates == null
+                ? new List<EmployeeTimeOff>()
+                : await _timeOffRepository.Query().AsNoTracking()
+                    .Where(o => o.Date == date && candidates.Contains(o.EmployeeId))
+                    .ToListAsync();
+
             var duration = TimeSpan.FromMinutes(service.Duration);
             var step = TimeSpan.FromMinutes(Math.Max(5, _options.SlotIntervalMinutes));
             var dayEnd = workHour.EndHour.ToTimeSpan();
@@ -127,13 +143,17 @@ namespace Appointment.Service.Implementations
 
                 // Çalışanı atanmamış eski randevular tüm çalışanları bloklamasın diye yalnızca kendi randevularına bakılır.
                 var free = candidates.FirstOrDefault(id =>
-                    !appointments.Any(a => a.EmployeeId == id && Overlaps(a.StartHour, a.EndHour)));
+                    !appointments.Any(a => a.EmployeeId == id && Overlaps(a.StartHour, a.EndHour))
+                    && !timeOffs.Any(o => o.EmployeeId == id && o.Overlaps(start, end)));
                 if (free != 0)
                     plan.Slots.Add((start, end, free));
             }
 
             return plan;
         }
+
+        private int MaxAdvanceDays => Math.Max(1, _options.MaxAdvanceDays);
+        private DateOnly LastBookableDate => _clock.Today.AddDays(MaxAdvanceDays);
 
         private static bool CanPerform(Employee employee, int serviceId) =>
             employee.EmployeesServices.Count == 0 || employee.EmployeesServices.Any(s => s.BusinessServiceId == serviceId);

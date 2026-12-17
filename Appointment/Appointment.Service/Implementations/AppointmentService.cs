@@ -1,4 +1,7 @@
+using System.Globalization;
 using Appointment.Core.Aggregates.Appointment;
+using Appointment.Core.Aggregates.Employee;
+using Appointment.Core.Common;
 using Appointment.Data.Repositories;
 using Appointment.Service.DTOs;
 using Appointment.Service.Exceptions;
@@ -13,12 +16,24 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<BusinessAppointment> _appointmentRepository;
         private readonly AvailabilityService _availability;
         private readonly IAppClock _clock;
+        private readonly IRepository<Employee> _employeeRepository;
+        private readonly INotificationService _notifications;
+        private readonly IEmailSender _emailSender;
 
-        public AppointmentService(IRepository<BusinessAppointment> appointmentRepository, AvailabilityService availability, IAppClock clock)
+        public AppointmentService(
+            IRepository<BusinessAppointment> appointmentRepository,
+            AvailabilityService availability,
+            IAppClock clock,
+            IRepository<Employee> employeeRepository,
+            INotificationService notifications,
+            IEmailSender emailSender)
         {
             _appointmentRepository = appointmentRepository;
             _availability = availability;
             _clock = clock;
+            _employeeRepository = employeeRepository;
+            _notifications = notifications;
+            _emailSender = emailSender;
         }
 
         public async Task<AppointmentDto> CreateAppointmentAsync(int customerId, CreateAppointmentRequest request)
@@ -84,7 +99,25 @@ namespace Appointment.Service.Implementations
 
             appointment.Status = AppointmentStatus.Cancelled;
             await _appointmentRepository.UpdateAsync(appointment);
-            return await GetAppointmentAsync(appointmentId);
+
+            var cancelled = await WithDetails().AsNoTracking().FirstAsync(a => a.No == appointmentId);
+            await NotifyBusinessOfCancellationAsync(cancelled);
+            return cancelled.ToDto();
+        }
+
+        /// <summary>Müşteri iptalinde işletmeye uygulama içi bildirim ve e-posta gönderir.</summary>
+        private async Task NotifyBusinessOfCancellationAsync(BusinessAppointment a)
+        {
+            var tr = CultureInfo.GetCultureInfo("tr-TR");
+            var when = $"{a.AppointmentDate.ToString("d MMMM dddd", tr)} {a.StartHour:HH\\:mm}";
+            var who = a.Customer?.Name ?? "Müşteri";
+            var body = $"{who}, {when} tarihli {a.BusinessService?.Name} randevusunu iptal etti."
+                       + (a.Employee != null ? $" Çalışan: {a.Employee.FullName}." : string.Empty)
+                       + " Bu saat yeniden randevuya açıldı.";
+
+            await _notifications.NotifyAsync(UserRoles.Business, a.BusinessId, "Randevu iptal edildi", body, a.No);
+            if (!string.IsNullOrWhiteSpace(a.Business?.Mail))
+                await _emailSender.SendAsync(a.Business.Mail, "Randevu iptal edildi", body);
         }
 
         public async Task<AppointmentDto> ChangeStatusByBusinessAsync(int businessId, int appointmentId, AppointmentStatus newStatus)
@@ -105,6 +138,18 @@ namespace Appointment.Service.Implementations
             };
             if (!allowed)
                 throw new BusinessRuleException($"Randevu durumu {appointment.Status} iken {newStatus} yapılamaz.");
+            if (newStatus == AppointmentStatus.Completed && appointment.AppointmentDate.ToDateTime(appointment.StartHour) > _clock.Now)
+                throw new BusinessRuleException("Randevu saati gelmeden tamamlandı olarak işaretlenemez.");
+
+            if (newStatus == AppointmentStatus.Completed && appointment.EmployeeId != null)
+            {
+                // Komisyon tamamlanma anındaki oranla sabitlenir.
+                var rate = await _employeeRepository.Query().IgnoreQueryFilters()
+                    .Where(e => e.No == appointment.EmployeeId)
+                    .Select(e => e.CommissionRate)
+                    .FirstOrDefaultAsync();
+                appointment.CommissionAmount = Math.Round(appointment.Price * rate / 100m, 2, MidpointRounding.AwayFromZero);
+            }
 
             appointment.Status = newStatus;
             await _appointmentRepository.UpdateAsync(appointment);

@@ -69,6 +69,25 @@ namespace Appointment.API.Controllers
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
         }
 
+        /// <summary>
+        /// Şifre sıfırlama kodu ister. Hesap varsa e-postasına 6 haneli kod gönderilir;
+        /// hesabın var olup olmadığı belli olmasın diye yanıt her durumda aynıdır.
+        /// </summary>
+        [HttpPost("forgot-password")]
+        public async Task<ServiceResponse<bool>> ForgotPassword(ForgotPasswordRequest request)
+        {
+            await _authService.RequestPasswordResetAsync(request);
+            return ServiceResponse<bool>.Ok(true, "Bu e-postayla kayıtlı bir hesap varsa doğrulama kodu gönderildi.");
+        }
+
+        /// <summary>E-postadaki kodla yeni şifre belirler ve oturum token'ı döner.</summary>
+        [HttpPost("reset-password")]
+        public async Task<ServiceResponse<AuthResponse>> ResetPassword(ResetPasswordRequest request)
+        {
+            var user = await _authService.ResetPasswordAsync(request);
+            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "Şifreniz güncellendi.");
+        }
+
         [Authorize]
         [HttpPost("change-password")]
         public async Task<ServiceResponse<bool>> ChangePassword(ChangePasswordRequest request)

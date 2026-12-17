@@ -48,4 +48,40 @@ namespace Appointment.Data.Configurations
             builder.HasIndex(b => new { b.Provider, b.ProviderKey, b.Role }).IsUnique();
         }
     }
+
+    public class UserNotificationConfiguration : IEntityTypeConfiguration<UserNotification>
+    {
+        public void Configure(EntityTypeBuilder<UserNotification> builder)
+        {
+            builder.HasKey(b => b.No);
+            builder.Property(b => b.Role).IsRequired().HasMaxLength(32);
+            builder.Property(b => b.Title).IsRequired().HasMaxLength(200);
+            builder.Property(b => b.Body).IsRequired().HasMaxLength(1000);
+            builder.HasIndex(b => new { b.Role, b.UserId, b.IsRead });
+        }
+    }
+
+    public class BusinessExpenseConfiguration : IEntityTypeConfiguration<BusinessExpense>
+    {
+        public void Configure(EntityTypeBuilder<BusinessExpense> builder)
+        {
+            builder.HasKey(b => b.No);
+            builder.Property(b => b.Amount).HasPrecision(18, 2);
+            builder.Property(b => b.Category).IsRequired().HasMaxLength(50);
+            builder.Property(b => b.Description).HasMaxLength(200);
+            builder.HasIndex(b => new { b.BusinessId, b.Date });
+            builder.HasOne<Business>().WithMany().HasForeignKey(b => b.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        }
+    }
+
+    public class PasswordResetCodeConfiguration : IEntityTypeConfiguration<PasswordResetCode>
+    {
+        public void Configure(EntityTypeBuilder<PasswordResetCode> builder)
+        {
+            builder.HasKey(b => b.No);
+            builder.Property(b => b.Role).IsRequired().HasMaxLength(32);
+            builder.Property(b => b.CodeHash).IsRequired();
+            builder.HasIndex(b => new { b.Role, b.UserId });
+        }
+    }
 }

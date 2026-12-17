@@ -17,6 +17,8 @@ namespace Appointment.Core.Aggregates.Employee
         public string? PostalCode { get; set; }
         public string? Notes { get; set; }
         public string? ProfileImagePath { get; set; }
+        /// <summary>Tamamladığı randevuların ücretinden aldığı komisyon yüzdesi (0–100).</summary>
+        public decimal CommissionRate { get; set; }
         public bool IsDeleted { get; set; }
 
         public EmployeePermission? EmployeePermission { get; set; }

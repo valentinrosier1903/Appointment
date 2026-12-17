@@ -10,6 +10,7 @@ namespace Appointment.Data.Configurations
         {
             builder.HasKey(b => b.No);
             builder.Property(b => b.Price).HasPrecision(18, 2);
+            builder.Property(b => b.CommissionAmount).HasPrecision(18, 2);
             builder.Property(b => b.Notes).HasMaxLength(1000);
             builder.Ignore(b => b.IsActive);
 

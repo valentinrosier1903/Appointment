@@ -132,6 +132,7 @@ namespace Appointment.Service.Mappers
             City = e.City,
             Notes = e.Notes,
             ProfileImagePath = e.ProfileImagePath,
+            CommissionRate = e.CommissionRate,
             ServiceIds = e.EmployeesServices.Select(s => s.BusinessServiceId).ToList(),
             Permission = e.EmployeePermission == null ? new EmployeePermissionDto() : new EmployeePermissionDto
             {
@@ -139,6 +140,16 @@ namespace Appointment.Service.Mappers
                 AppointmentsSee = e.EmployeePermission.AppointmentsSee,
                 AddedCustomer = e.EmployeePermission.AddedCustomer
             }
+        };
+
+        public static EmployeeTimeOffDto ToDto(this EmployeeTimeOff o) => new()
+        {
+            No = o.No,
+            EmployeeId = o.EmployeeId,
+            Date = o.Date,
+            StartHour = o.StartHour,
+            EndHour = o.EndHour,
+            Note = o.Note
         };
 
         public static void Apply(this Employee e, SaveEmployeeRequest r)
@@ -152,6 +163,7 @@ namespace Appointment.Service.Mappers
             e.City = r.City;
             e.Notes = r.Notes;
             e.ProfileImagePath = r.ProfileImagePath;
+            e.CommissionRate = r.CommissionRate;
             e.EmployeePermission ??= new EmployeePermission { BusinessId = e.BusinessId };
             e.EmployeePermission.GainSee = r.Permission.GainSee;
             e.EmployeePermission.AppointmentsSee = r.Permission.AppointmentsSee;
