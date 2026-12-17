@@ -107,8 +107,26 @@ namespace Appointment.Service.Interfaces
     {
         Task<CustomerDto> GetCustomerByIdAsync(int id);
         Task<CustomerDto> UpdateCustomerAsync(int id, UpdateCustomerRequest request);
-        /// <summary>İşletmeden en az bir randevu almış müşteriler.</summary>
-        Task<List<CustomerDto>> GetByBusinessAsync(int businessId);
+    }
+
+    /// <summary>İşletmenin müşteri listesi: kendi eklediği kayıtlar ve randevu almış uygulama kullanıcıları.</summary>
+    public interface IBusinessCustomerService
+    {
+        Task<List<BusinessCustomerDto>> GetAsync(int businessId);
+        Task<BusinessCustomerDto> AddAsync(int businessId, SaveBusinessCustomerRequest request);
+        Task<BusinessCustomerDto> UpdateAsync(int businessId, int recordNo, SaveBusinessCustomerRequest request);
+        Task DeleteAsync(int businessId, int recordNo);
+
+        /// <summary>Rehberden toplu ekleme. Zaten kayıtlı ve geçersiz numaralar atlanır, sayıları döner.</summary>
+        Task<ImportCustomersResult> ImportAsync(int businessId, ImportCustomersRequest request);
+    }
+
+    public interface ILocationService
+    {
+        IReadOnlyList<CityDto> GetCities();
+
+        /// <summary>İl ve ilçeyi listedeki yazımıyla döner; listede yoksa BusinessRuleException.</summary>
+        (string? City, string? District) Resolve(string? city, string? district);
     }
 
     public interface IAvailabilityService

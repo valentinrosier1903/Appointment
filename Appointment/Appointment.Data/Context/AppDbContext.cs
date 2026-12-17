@@ -20,6 +20,7 @@ namespace Appointment.Data.Context
         public DbSet<BusinessWorkDateHour> BusinessWorkDateHours => Set<BusinessWorkDateHour>();
         public DbSet<BusinessAppointment> BusinessAppointments => Set<BusinessAppointment>();
         public DbSet<Customer> Customers => Set<Customer>();
+        public DbSet<BusinessCustomer> BusinessCustomers => Set<BusinessCustomer>();
         public DbSet<CustomerFavorite> CustomerFavorites => Set<CustomerFavorite>();
         public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
         public DbSet<Employee> Employees => Set<Employee>();

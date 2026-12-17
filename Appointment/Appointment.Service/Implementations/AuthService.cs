@@ -19,6 +19,7 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<PasswordResetCode> _resetCodes;
         private readonly IExternalTokenValidator _tokenValidator;
         private readonly IEmailSender _emailSender;
+        private readonly ILocationService _locations;
         private readonly TimeProvider _timeProvider;
         private readonly ExternalAuthOptions _externalAuth;
 
@@ -34,6 +35,7 @@ namespace Appointment.Service.Implementations
             IRepository<PasswordResetCode> resetCodes,
             IExternalTokenValidator tokenValidator,
             IEmailSender emailSender,
+            ILocationService locations,
             TimeProvider timeProvider,
             IOptions<ExternalAuthOptions> externalAuth)
         {
@@ -41,6 +43,7 @@ namespace Appointment.Service.Implementations
             _resetCodes = resetCodes;
             _tokenValidator = tokenValidator;
             _emailSender = emailSender;
+            _locations = locations;
             _timeProvider = timeProvider;
             _businesses = businesses;
             _sectors = sectors;
@@ -55,17 +58,18 @@ namespace Appointment.Service.Implementations
                 throw new ConflictException("Bu e-posta ile kayıtlı bir işletme zaten var.");
             if (!await _sectors.AnyAsync(s => s.No == request.BusinessSectorId))
                 throw new BusinessRuleException("Geçersiz sektör.");
+            var (city, _) = _locations.Resolve(request.City, null);
 
             var business = new Business
             {
                 Name = request.Name.Trim(),
                 BusinessSectorId = request.BusinessSectorId,
                 Mail = mail,
-                PhoneCountryCode = NormalizeCountryCode(request.PhoneCountryCode),
+                PhoneCountryCode = PhoneNumbers.NormalizeCountryCode(request.PhoneCountryCode),
                 PhoneNumber = request.PhoneNumber.Trim(),
                 AuthorisedName = request.AuthorisedName.Trim(),
                 PasswordHash = PasswordService.Hash(request.Password),
-                BusinessInfo = new BusinessInfo { City = request.City },
+                BusinessInfo = new BusinessInfo { City = city },
                 WorkHours = DefaultWorkHours()
             };
             await _businesses.AddAsync(business);
@@ -83,7 +87,7 @@ namespace Appointment.Service.Implementations
             {
                 Name = request.Name.Trim(),
                 Email = email,
-                PhoneCountryCode = NormalizeCountryCode(request.PhoneCountryCode),
+                PhoneCountryCode = PhoneNumbers.NormalizeCountryCode(request.PhoneCountryCode),
                 MobileNo = request.MobileNo.Trim(),
                 PasswordHash = PasswordService.Hash(request.Password)
             };
@@ -354,12 +358,6 @@ namespace Appointment.Service.Implementations
 
         private static AuthUserDto ToUser(Customer c) =>
             new() { Id = c.No, Role = UserRoles.Customer, Name = c.Name, Email = c.Email, CanSwitchRole = c.LinkedBusinessId != null };
-
-        private static string NormalizeCountryCode(string? code)
-        {
-            var digits = new string((code ?? string.Empty).Where(char.IsDigit).ToArray());
-            return digits.Length == 0 ? "+90" : "+" + digits;
-        }
 
         private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 

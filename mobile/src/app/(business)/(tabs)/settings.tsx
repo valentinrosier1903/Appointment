@@ -1,19 +1,28 @@
 import { router } from 'expo-router';
-import { Clock, MapPin, Store, Users } from 'lucide-react-native';
+import { Clock, Eye, MapPin, Share2, Store, Users } from 'lucide-react-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { api, API_URL } from '@/api';
 import { RoleSwitchSection, ThemeSection } from '@/components/preferences';
 import { AccountSection } from '@/components/profile-section';
-import { AppText, Avatar, Card, ErrorBanner, ListGroup, ListRow, LoadingView, Screen, ScreenHeader, Section } from '@/components/ui';
+import { AppText, Avatar, Button, Card, ErrorBanner, ListGroup, ListRow, LoadingView, Screen, ScreenHeader, Section } from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
 import { spacing, useTheme } from '@/theme';
 import { formatPhone } from '@/utils/phone';
+import { shareBusiness } from '@/utils/share';
 import { summarizeHours } from '@/utils/work-hours';
 
 export default function BusinessSettingsScreen() {
   const { colors } = useTheme();
   const { data: b, loading, error, refresh, refreshing } = useApi(() => api.myBusiness.get());
+  const [sharing, setSharing] = useState(false);
+
+  async function share(id: number) {
+    setSharing(true);
+    await shareBusiness(id);
+    setSharing(false);
+  }
 
   return (
     <Screen contentStyle={styles.content} refreshing={refreshing} onRefresh={refresh}>
@@ -22,15 +31,21 @@ export default function BusinessSettingsScreen() {
         {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
         {loading ? <LoadingView /> : null}
         {b ? (
-          <Card style={styles.profile}>
-            <Avatar name={b.name} size={64} shape="square" />
-            <View style={styles.fill}>
-              <AppText variant="section">{b.name}</AppText>
-              {[[b.sectorName, b.info.city].filter(Boolean).join(' · '), b.mail, formatPhone(b.phoneCountryCode, b.phoneNumber)].filter(Boolean).map((line) => (
-                <AppText key={line} variant="caption" color={colors.textMuted} numberOfLines={1}>
-                  {line}
-                </AppText>
-              ))}
+          <Card style={styles.card}>
+            <View style={styles.profile}>
+              <Avatar name={b.name} size={64} shape="square" />
+              <View style={styles.fill}>
+                <AppText variant="section">{b.name}</AppText>
+                {[[b.sectorName, b.info.city].filter(Boolean).join(' · '), b.mail, formatPhone(b.phoneCountryCode, b.phoneNumber)].filter(Boolean).map((line) => (
+                  <AppText key={line} variant="caption" color={colors.textMuted} numberOfLines={1}>
+                    {line}
+                  </AppText>
+                ))}
+              </View>
+            </View>
+            <View style={styles.actions}>
+              <Button size="sm" icon={Share2} title="Sayfamı paylaş" style={styles.fill} loading={sharing} onPress={() => void share(b.no)} />
+              <Button size="sm" variant="secondary" icon={Eye} title="Önizle" onPress={() => router.push(`/i/${b.no}`)} />
             </View>
           </Card>
         ) : null}
@@ -53,7 +68,7 @@ export default function BusinessSettingsScreen() {
             subtitle={!b ? undefined : b.workHours.some((w) => w.isActive) ? summarizeHours(b.workHours) : 'Tüm günler kapalı'}
             onPress={() => router.push('/work-hours')}
           />
-          <ListRow icon={Users} title="Müşteriler" subtitle="Randevu almış müşterileriniz" onPress={() => router.push('/customers')} />
+          <ListRow icon={Users} title="Müşteriler" subtitle="Müşteri ekleyin, rehberinizden aktarın" onPress={() => router.push('/customers')} />
         </ListGroup>
       </Section>
 
@@ -72,6 +87,8 @@ export default function BusinessSettingsScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { gap: spacing.xl },
+  card: { gap: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.xs },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   dev: { textAlign: 'center' },
 });

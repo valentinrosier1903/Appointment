@@ -43,6 +43,7 @@ cd Appointment && dotnet test
 | `ConnectionStrings:DefaultConnection` | Veritabanı bağlantısı |
 | `Database:Provider` | `SqlServer` (varsayılan) veya `Sqlite` |
 | `Database:MigrateOnStartup` | Açılışta migration uygula |
+| `Share:*` | İşletme sayfası paylaşımı, mağaza ve web adresleri (aşağıda "İşletme sayfası paylaşımı") |
 | `Jwt:Key` | **Production'da mutlaka** ortam değişkeniyle verin: `Jwt__Key` (en az 32 karakter) |
 | `Appointment:SlotIntervalMinutes` | Müsait saat aralığı (varsayılan 30 dk) |
 | `Appointment:TimeZoneId` | "Bugün/şu an" hesabı için saat dilimi (varsayılan `Europe/Istanbul`) |
@@ -62,9 +63,9 @@ Tüm yanıtlar `{ success, message, data, errors }` zarfındadır. Korumalı end
 | Alan | Endpoint'ler |
 | --- | --- |
 | Kimlik | `POST /api/auth/register/business`, `POST /api/auth/register/customer`, `POST /api/auth/login`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/switch-role`, `GET /api/auth/external/providers`, `POST /api/auth/external` |
-| Herkese açık | `GET /api/sectors`, `GET /api/businesses?search=&sectorId=&city=&latitude=&longitude=&radiusKm=&onlyWithLocation=`, `GET /api/businesses/{id}`, `GET /api/businesses/{id}/available-slots?serviceId=&date=&employeeId=` |
+| Herkese açık | `GET /api/sectors`, `GET /api/locations/cities`, `GET /api/businesses/{id}/share`, `GET /api/businesses?search=&sectorId=&city=&latitude=&longitude=&radiusKm=&onlyWithLocation=`, `GET /api/businesses/{id}`, `GET /api/businesses/{id}/available-slots?serviceId=&date=&employeeId=` |
 | Müşteri | `GET/PUT /api/customers/me`, `GET /api/favorites`, `PUT/DELETE /api/favorites/{businessId}`, `GET/POST /api/appointments`, `POST /api/appointments/{id}/cancel` |
-| İşletme | `GET/PUT/DELETE /api/my-business`, `PUT /api/my-business/info`, `…/services`, `…/employees`, `GET/POST …/employees/{id}/time-offs`, `DELETE …/employees/{id}/time-offs/{timeOffId}`, `GET/PUT …/work-hours`, `GET …/customers`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete` |
+| İşletme | `GET/PUT/DELETE /api/my-business`, `PUT /api/my-business/info`, `…/services`, `…/employees`, `GET/POST …/employees/{id}/time-offs`, `DELETE …/employees/{id}/time-offs/{timeOffId}`, `GET/PUT …/work-hours`, `GET/POST …/customers`, `PUT/DELETE …/customers/{recordNo}`, `POST …/customers/import`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete` |
 | Kasa | `GET /api/my-business/finance/summary?from=&to=`, `GET/POST /api/my-business/finance/expenses`, `DELETE /api/my-business/finance/expenses/{id}` |
 | Bildirim | `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/read-all` |
 
@@ -73,6 +74,10 @@ Tüm yanıtlar `{ success, message, data, errors }` zarfındadır. Korumalı end
 **Şifremi unuttum:** `forgot-password { email, role }` hesabın e-postasına 15 dakika geçerli 6 haneli kod gönderir (hesap yoksa da aynı yanıt döner; 60 saniyede bir kod). `reset-password { email, role, code, newPassword }` şifreyi değiştirir ve oturum token'ı döner; 5 hatalı denemede kod geçersiz olur.
 
 **İptal bildirimi:** Müşteri randevusunu iptal ettiğinde işletmeye uygulama içi bildirim (zil) düşer ve işletme e-postasına bilgi gönderilir (`Email:Host` boşsa yalnızca log'a yazılır). Anlık (push) bildirim yoktur.
+
+**Müşteri defteri:** İşletme müşterilerini elle ya da telefon rehberinden ekler (`BusinessCustomers` tablosu). Bu kayıtlar uygulama hesabı değildir; yalnızca ekleyen işletme görür. Liste, uygulamadan randevu alan müşterileri de içerir ve aynı telefon tek satırda birleşir. Toplu eklemede kayıtlı ve geçersiz numaralar atlanır.
+
+**İl / ilçe:** 81 il ve 973 ilçe `Appointment.Service/Data/cities.json` dosyasından gelir. İşletme bilgileri kaydedilirken ilçenin ile bağlı olduğu denetlenir.
 
 **Kasa (gelir / gider / komisyon):** Gelir, seçilen tarih aralığındaki *tamamlanan* randevuların ücret toplamıdır. Giderler işletmenin elle girdiği kayıtlardır. Komisyon, çalışanın `commissionRate` (%) oranıyla hesaplanır ve randevu tamamlandığı anda randevuya yazılır; oran sonradan değişse de eski randevular etkilenmez. Net = gelir − gider − komisyon. Tarih verilmezse içinde bulunulan ay kullanılır.
 
@@ -91,6 +96,7 @@ cd mobile && npx expo start
 - Telefonda **Expo Go** ile QR kodu okutun. Uygulama, Expo'nun çalıştığı bilgisayarın IP'sindeki API'ye (`:5234`) otomatik bağlanır. Telefon ve bilgisayar aynı ağda olmalı; API `0.0.0.0` üzerinde dinler.
 - Farklı bir API adresi için: `EXPO_PUBLIC_API_URL=https://api.ornek.com npx expo start`
 - Web'de denemek için `w` tuşuna basın.
+- Rehberden müşteri ekleme Expo Go'da çalışır, web'de çalışmaz. Kendi derlemenizi kullanıyorsanız `expo-contacts` için yeniden derleyin.
 
 ### Ekranlar
 
@@ -103,6 +109,25 @@ cd mobile && npx expo start
 ### İşletme ↔ müşteri modu
 
 İşletme hesabı, İşletme sekmesindeki **Müşteri moduna geç** ile aynı e-posta/şifreye bağlı bir müşteri profiline geçer (`POST /api/auth/switch-role`; profil ilk geçişte oluşturulur). Müşteri modunda Profil sekmesinden **İşletme moduna geç** ile geri dönülür. Aynı e-postayla önceden ayrı bir müşteri hesabı açılmışsa geçiş 409 döner.
+
+### İşletme sayfası paylaşımı
+
+İşletme sekmesindeki **Sayfamı paylaş** `<PublicBaseUrl>/i/<işletme No>` bağlantısını paylaşır. Bağlantıya dokunulduğunda:
+
+1. Uygulama yüklüyse işletmenin sayfası uygulamada açılır.
+2. Yüklü değilse telefona göre App Store ya da Google Play açılır.
+3. Bilgisayarda işletmenin tanıtım sayfası ve "Web'de devam et" butonu görünür.
+
+Geliştirmede ayar gerekmez: bağlantı yerel ağdaki API'yi gösterir, "Uygulamada aç" Expo Go'yu açar. Yayına çıkarken API'de `appsettings.json` → `Share`:
+
+| Ayar | Değer |
+| --- | --- |
+| `PublicBaseUrl` | API'nin herkese açık **https** adresi |
+| `AppStoreUrl`, `GooglePlayUrl` | Uygulamanın mağaza sayfaları (boşsa mağazaya yönlendirilmez) |
+| `WebAppUrl` | Uygulamanın web sürümü (isteğe bağlı) |
+| `AppleTeamId`, `AndroidCertFingerprints` | Bağlantının tarayıcıya uğramadan uygulamada açılması için |
+
+Son satırın çalışması için uygulama da `SHARE_HOST=<PublicBaseUrl alan adı>` ortam değişkeniyle derlenmelidir (`mobile/app.config.js`).
 
 ### Harita
 

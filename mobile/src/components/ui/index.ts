@@ -12,6 +12,7 @@ export * from './EmptyState';
 export * from './Icon';
 export * from './IconButton';
 export * from './InfoNote';
+export * from './GroupedRow';
 export * from './ListGroup';
 export * from './NextAppointmentCard';
 export * from './PhoneField';

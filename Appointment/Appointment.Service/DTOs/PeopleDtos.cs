@@ -96,6 +96,57 @@ namespace Appointment.Service.DTOs
         public string? CompanyPhone { get; set; }
     }
 
+    /// <summary>İşletmenin müşteri listesindeki satır.</summary>
+    public class BusinessCustomerDto
+    {
+        /// <summary>İşletmenin kendi kaydının No'su; yalnızca dolu olanlar düzenlenip silinebilir.</summary>
+        public int? RecordNo { get; set; }
+        /// <summary>Randevu almış uygulama kullanıcısıysa müşteri No'su.</summary>
+        public int? CustomerNo { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string PhoneCountryCode { get; set; } = "+90";
+        public string MobileNo { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? Notes { get; set; }
+        public int AppointmentCount { get; set; }
+    }
+
+    public class SaveBusinessCustomerRequest
+    {
+        [Required(ErrorMessage = "Ad soyad zorunludur."), MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [MaxLength(8)]
+        public string PhoneCountryCode { get; set; } = "+90";
+
+        [Required(ErrorMessage = "Telefon zorunludur."), RegularExpression(@"^\d{6,15}$", ErrorMessage = "Geçerli bir telefon numarası giriniz.")]
+        public string MobileNo { get; set; } = string.Empty;
+
+        [EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(200)] public string? Email { get; set; }
+        [MaxLength(1000)] public string? Notes { get; set; }
+    }
+
+    public class ImportCustomersRequest
+    {
+        [Required, MinLength(1, ErrorMessage = "En az bir kişi seçiniz."), MaxLength(2000, ErrorMessage = "Tek seferde en fazla 2000 kişi eklenebilir.")]
+        public List<ImportCustomerItem> Customers { get; set; } = new();
+    }
+
+    /// <summary>Tek bir bozuk satır tüm aktarımı durdurmasın diye burada doğrulama yoktur; servis atlar ve sayar.</summary>
+    public class ImportCustomerItem
+    {
+        public string? Name { get; set; }
+        public string? PhoneCountryCode { get; set; }
+        public string? MobileNo { get; set; }
+    }
+
+    public class ImportCustomersResult
+    {
+        public int Added { get; set; }
+        public int AlreadyRegistered { get; set; }
+        public int Invalid { get; set; }
+    }
+
     public class UpdateCustomerRequest
     {
         [Required(ErrorMessage = "Ad soyad zorunludur."), MaxLength(200)]

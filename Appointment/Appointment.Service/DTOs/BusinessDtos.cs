@@ -38,6 +38,14 @@ namespace Appointment.Service.DTOs
         public List<EmployeeSummaryDto> Employees { get; set; } = new();
     }
 
+    public class BusinessShareDto
+    {
+        public string Url { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        /// <summary>Bağlantının önüne yazılacak hazır metin.</summary>
+        public string Text { get; set; } = string.Empty;
+    }
+
     public class UpdateBusinessRequest
     {
         [Required(ErrorMessage = "İşletme adı zorunludur."), MaxLength(200)]

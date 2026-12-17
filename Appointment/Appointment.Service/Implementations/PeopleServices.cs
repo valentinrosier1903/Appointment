@@ -167,12 +167,10 @@ namespace Appointment.Service.Implementations
     public class CustomerService : ICustomerService
     {
         private readonly IRepository<Customer> _customerRepository;
-        private readonly IRepository<BusinessAppointment> _appointmentRepository;
 
-        public CustomerService(IRepository<Customer> customerRepository, IRepository<BusinessAppointment> appointmentRepository)
+        public CustomerService(IRepository<Customer> customerRepository)
         {
             _customerRepository = customerRepository;
-            _appointmentRepository = appointmentRepository;
         }
 
         public async Task<CustomerDto> GetCustomerByIdAsync(int id)
@@ -189,18 +187,6 @@ namespace Appointment.Service.Implementations
             customer.Apply(request);
             await _customerRepository.UpdateAsync(customer);
             return customer.ToDto();
-        }
-
-        public async Task<List<CustomerDto>> GetByBusinessAsync(int businessId)
-        {
-            var customerIds = _appointmentRepository.Query()
-                .Where(a => a.BusinessId == businessId)
-                .Select(a => a.CustomerId);
-            var customers = await _customerRepository.Query().AsNoTracking()
-                .Where(c => customerIds.Contains(c.No))
-                .OrderBy(c => c.Name)
-                .ToListAsync();
-            return customers.Select(c => c.ToDto()).ToList();
         }
     }
 }

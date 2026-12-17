@@ -29,6 +29,9 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS"
       ]
     },
     "web": {
@@ -56,6 +59,12 @@
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.115159059094-dehspakvq0plrmcom742aftlunavfo5p"
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Rehberinizden seçtiğiniz kişileri müşteri olarak ekleyebilmek için kişilerinize erişilir."
         }
       ],
       "expo-font"

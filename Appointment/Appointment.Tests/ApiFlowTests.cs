@@ -162,8 +162,8 @@ namespace Appointment.Tests
             Assert.Equal("Approved", (await approve.ReadEnvelope<AppointmentDto>()).Data!.Status.ToString());
 
             // İşletmenin müşteri listesi
-            var customers = (await (await business.GetAsync("/api/my-business/customers")).ReadEnvelope<List<CustomerDto>>()).Data!;
-            Assert.Single(customers);
+            var customers = (await (await business.GetAsync("/api/my-business/customers")).ReadEnvelope<List<BusinessCustomerDto>>()).Data!;
+            Assert.Equal(1, Assert.Single(customers).AppointmentCount);
 
             // Müşteri iptal eder, saat yeniden açılır
             var cancel = await customer.PostAsync($"/api/appointments/{appointment.No}/cancel", null);

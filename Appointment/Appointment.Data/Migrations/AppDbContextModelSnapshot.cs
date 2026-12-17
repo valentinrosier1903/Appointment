@@ -401,6 +401,51 @@ namespace Appointment.Data.Migrations
                     b.ToTable("BusinessWorkDateHours");
                 });
 
+            modelBuilder.Entity("Appointment.Core.Aggregates.Customer.BusinessCustomer", b =>
+                {
+                    b.Property<int>("No")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
+
+                    b.Property<int>("BusinessId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("MobileNo")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PhoneCountryCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.HasKey("No");
+
+                    b.HasIndex("BusinessId", "PhoneCountryCode", "MobileNo")
+                        .IsUnique();
+
+                    b.ToTable("BusinessCustomers");
+                });
+
             modelBuilder.Entity("Appointment.Core.Aggregates.Customer.Customer", b =>
                 {
                     b.Property<int>("No")
@@ -863,6 +908,15 @@ namespace Appointment.Data.Migrations
                 {
                     b.HasOne("Appointment.Core.Aggregates.Business.Business", null)
                         .WithMany("WorkHours")
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Appointment.Core.Aggregates.Customer.BusinessCustomer", b =>
+                {
+                    b.HasOne("Appointment.Core.Aggregates.Business.Business", null)
+                        .WithMany()
                         .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

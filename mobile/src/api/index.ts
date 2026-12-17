@@ -5,11 +5,14 @@ import type {
   AppointmentStatus,
   AuthResponse,
   AvailableSlot,
+  BusinessCustomer,
   BusinessDetail,
   BusinessInfo,
   BusinessSearchQuery,
   BusinessService,
+  BusinessShare,
   BusinessSummary,
+  City,
   CreateAppointmentRequest,
   Customer,
   Employee,
@@ -18,9 +21,11 @@ import type {
   FinanceSummary,
   ExternalProvider,
   ExternalProviderInfo,
+  ImportCustomersResult,
   RegisterBusinessRequest,
   RegisterCustomerRequest,
   Role,
+  SaveBusinessCustomerRequest,
   SaveEmployeeRequest,
   SaveEmployeeTimeOffRequest,
   SaveExpenseRequest,
@@ -56,10 +61,13 @@ export const api = {
   },
 
   sectors: () => http.get<Sector[]>('/api/sectors'),
+  /** 81 il ve ilçeleri. */
+  cities: () => http.get<City[]>('/api/locations/cities'),
 
   businesses: {
     search: (query: BusinessSearchQuery) => http.get<BusinessSummary[]>('/api/businesses', { ...query }),
     get: (id: number) => http.get<BusinessDetail>(`/api/businesses/${id}`),
+    share: (id: number) => http.get<BusinessShare>(`/api/businesses/${id}/share`),
     slots: (id: number, serviceId: number, date: string, employeeId?: number) =>
       http.get<AvailableSlot[]>(`/api/businesses/${id}/available-slots`, { serviceId, date, employeeId }),
   },
@@ -119,7 +127,14 @@ export const api = {
     addExpense: (body: SaveExpenseRequest) => http.post<Expense>('/api/my-business/finance/expenses', body),
     deleteExpense: (id: number) => http.delete<boolean>(`/api/my-business/finance/expenses/${id}`),
 
-    customers: () => http.get<Customer[]>('/api/my-business/customers'),
+    /** İşletmenin eklediği müşteriler ve randevu almış uygulama kullanıcıları. */
+    customers: () => http.get<BusinessCustomer[]>('/api/my-business/customers'),
+    addCustomer: (body: SaveBusinessCustomerRequest) => http.post<BusinessCustomer>('/api/my-business/customers', body),
+    updateCustomer: (id: number, body: SaveBusinessCustomerRequest) => http.put<BusinessCustomer>(`/api/my-business/customers/${id}`, body),
+    deleteCustomer: (id: number) => http.delete<boolean>(`/api/my-business/customers/${id}`),
+    /** Rehberden toplu ekleme; kayıtlı ve geçersiz numaralar atlanır. */
+    importCustomers: (customers: { name: string; phoneCountryCode: string; mobileNo: string }[]) =>
+      http.post<ImportCustomersResult>('/api/my-business/customers/import', { customers }),
     appointments: (query: { from?: string; to?: string; status?: AppointmentStatus }) =>
       http.get<Appointment[]>('/api/my-business/appointments', query),
     approve: (id: number) => http.post<Appointment>(`/api/my-business/appointments/${id}/approve`),

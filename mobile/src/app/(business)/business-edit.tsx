@@ -7,6 +7,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { api, type Sector } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { AppMap } from '@/components/app-map';
+import { CityFields } from '@/components/city-fields';
 import { AppText, Button, Card, Chip, FormScreen, Icon, notify, PhoneField, Section, TextField } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
 import { DEFAULT_CENTER, requestLocation, type Coords } from '@/hooks/use-location';
@@ -171,9 +172,13 @@ export default function BusinessEditScreen() {
       />
       <View style={styles.address}>
         <Section title="Adres">
-          {field('address', 'Açık adres', { multiline: true })}
-          {field('region', 'İlçe')}
-          {field('city', 'Şehir')}
+          <CityFields
+            city={form.city ?? ''}
+            district={form.region ?? ''}
+            onCityChange={(city) => setForm((f) => ({ ...f, city }))}
+            onDistrictChange={(region) => setForm((f) => ({ ...f, region }))}
+          />
+          {field('address', 'Açık adres', { multiline: true, placeholder: 'Mahalle, cadde, sokak, kapı no' })}
           {field('notes', 'Müşterilere not', { multiline: true, placeholder: 'örn. Otopark mevcuttur' })}
         </Section>
       </View>

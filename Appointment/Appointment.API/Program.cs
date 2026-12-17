@@ -16,6 +16,7 @@ builder.Services.AddDatabase(configuration);
 builder.Services.AddServiceLayer();
 builder.Services.Configure<AppointmentOptions>(configuration.GetSection(AppointmentOptions.SectionName));
 builder.Services.Configure<ExternalAuthOptions>(configuration.GetSection(ExternalAuthOptions.SectionName));
+builder.Services.Configure<ShareOptions>(configuration.GetSection(ShareOptions.SectionName));
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<Appointment.Service.Interfaces.IExternalTokenValidator, ExternalTokenValidator>();
 builder.Services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));

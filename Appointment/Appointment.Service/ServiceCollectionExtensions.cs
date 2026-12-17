@@ -14,6 +14,7 @@ namespace Appointment.Service
 
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<IAppClock, AppClock>();
+            services.AddSingleton<ILocationService, LocationService>();
 
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IBusinessServices, BusinessServices>();
@@ -23,6 +24,7 @@ namespace Appointment.Service
             services.AddScoped<IBusinessWorkDateHourService, BusinessWorkDateHourService>();
             services.AddScoped<IEmployeeService, EmployeeService>();
             services.AddScoped<ICustomerService, CustomerService>();
+            services.AddScoped<IBusinessCustomerService, BusinessCustomerService>();
             services.AddScoped<AvailabilityService>();
             services.AddScoped<IAvailabilityService>(sp => sp.GetRequiredService<AvailabilityService>());
             services.AddScoped<IAppointmentService, AppointmentService>();

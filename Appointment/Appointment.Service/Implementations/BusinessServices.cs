@@ -15,9 +15,11 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<BusinessInfo> _infoRepository;
         private readonly IRepository<BusinessSector> _sectorRepository;
         private readonly IRepository<CustomerFavorite> _favoriteRepository;
+        private readonly ILocationService _locations;
 
-        public BusinessServices(IRepository<Business> businessRepository, IRepository<BusinessInfo> infoRepository, IRepository<BusinessSector> sectorRepository, IRepository<CustomerFavorite> favoriteRepository)
+        public BusinessServices(IRepository<Business> businessRepository, IRepository<BusinessInfo> infoRepository, IRepository<BusinessSector> sectorRepository, IRepository<CustomerFavorite> favoriteRepository, ILocationService locations)
         {
+            _locations = locations;
             _businessRepository = businessRepository;
             _infoRepository = infoRepository;
             _sectorRepository = sectorRepository;
@@ -112,6 +114,10 @@ namespace Appointment.Service.Implementations
                 throw new NotFoundException($"İşletme bulunamadı (No: {businessId}).");
 
             var info = await _infoRepository.Query().FirstOrDefaultAsync(i => i.BusinessId == businessId);
+            // Liste gelmeden önce serbest yazılmış il/ilçe, değiştirilmediği sürece kaydı engellemez.
+            if (request.City != info?.City || request.Region != info?.Region)
+                (request.City, request.Region) = _locations.Resolve(request.City, request.Region);
+
             if (info == null)
             {
                 info = new BusinessInfo { BusinessId = businessId };

@@ -19,7 +19,7 @@ namespace Appointment.API.Controllers
         private readonly IBusinessServicesService _servicesService;
         private readonly IBusinessWorkDateHourService _workHourService;
         private readonly IEmployeeService _employeeService;
-        private readonly ICustomerService _customerService;
+        private readonly IBusinessCustomerService _customerService;
         private readonly IAppointmentService _appointmentService;
 
         public MyBusinessController(
@@ -27,7 +27,7 @@ namespace Appointment.API.Controllers
             IBusinessServicesService servicesService,
             IBusinessWorkDateHourService workHourService,
             IEmployeeService employeeService,
-            ICustomerService customerService,
+            IBusinessCustomerService customerService,
             IAppointmentService appointmentService)
         {
             _businessService = businessService;
@@ -145,9 +145,30 @@ namespace Appointment.API.Controllers
 
         #region Müşteriler ve randevular
 
+        /// <summary>İşletmenin eklediği müşteriler ve randevu almış uygulama kullanıcıları (aynı telefon tek satır).</summary>
         [HttpGet("customers")]
-        public async Task<ServiceResponse<List<CustomerDto>>> GetCustomers() =>
-            ServiceResponse<List<CustomerDto>>.Ok(await _customerService.GetByBusinessAsync(BusinessId));
+        public async Task<ServiceResponse<List<BusinessCustomerDto>>> GetCustomers() =>
+            ServiceResponse<List<BusinessCustomerDto>>.Ok(await _customerService.GetAsync(BusinessId));
+
+        [HttpPost("customers")]
+        public async Task<ServiceResponse<BusinessCustomerDto>> AddCustomer(SaveBusinessCustomerRequest request) =>
+            ServiceResponse<BusinessCustomerDto>.Ok(await _customerService.AddAsync(BusinessId, request), "Müşteri eklendi.");
+
+        /// <summary>Telefon rehberinden seçilen kişileri toplu ekler; kayıtlı ve geçersiz numaralar atlanır.</summary>
+        [HttpPost("customers/import")]
+        public async Task<ServiceResponse<ImportCustomersResult>> ImportCustomers(ImportCustomersRequest request) =>
+            ServiceResponse<ImportCustomersResult>.Ok(await _customerService.ImportAsync(BusinessId, request));
+
+        [HttpPut("customers/{recordNo:int}")]
+        public async Task<ServiceResponse<BusinessCustomerDto>> UpdateCustomer(int recordNo, SaveBusinessCustomerRequest request) =>
+            ServiceResponse<BusinessCustomerDto>.Ok(await _customerService.UpdateAsync(BusinessId, recordNo, request), "Müşteri güncellendi.");
+
+        [HttpDelete("customers/{recordNo:int}")]
+        public async Task<ServiceResponse<bool>> DeleteCustomer(int recordNo)
+        {
+            await _customerService.DeleteAsync(BusinessId, recordNo);
+            return ServiceResponse<bool>.Ok(true, "Müşteri silindi.");
+        }
 
         /// <summary>İşletmenin randevuları. from/to: yyyy-MM-dd, status: Pending|Approved|Cancelled|Completed.</summary>
         [HttpGet("appointments")]

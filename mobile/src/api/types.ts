@@ -39,6 +39,12 @@ export interface Sector {
   description?: string;
 }
 
+export interface City {
+  plateCode: number;
+  name: string;
+  districts: string[];
+}
+
 export interface BusinessSummary {
   no: number;
   name: string;
@@ -208,6 +214,27 @@ export interface SaveEmployeeTimeOffRequest {
   note?: string;
 }
 
+/** İşletme sayfasının paylaşım bağlantısı. */
+export interface BusinessShare {
+  url: string;
+  title: string;
+  text: string;
+}
+
+/** İşletmenin müşteri listesindeki satır. */
+export interface BusinessCustomer {
+  /** İşletmenin kendi kaydı; yalnızca dolu olanlar düzenlenip silinebilir. */
+  recordNo?: number;
+  /** Randevu almış uygulama kullanıcısıysa dolu. */
+  customerNo?: number;
+  name: string;
+  phoneCountryCode: string;
+  mobileNo: string;
+  email?: string;
+  notes?: string;
+  appointmentCount: number;
+}
+
 export interface Customer {
   no: number;
   name: string;
@@ -269,6 +296,20 @@ export interface RegisterCustomerRequest {
   phoneCountryCode: string;
   mobileNo: string;
   password: string;
+}
+
+export interface SaveBusinessCustomerRequest {
+  name: string;
+  phoneCountryCode: string;
+  mobileNo: string;
+  email?: string;
+  notes?: string;
+}
+
+export interface ImportCustomersResult {
+  added: number;
+  alreadyRegistered: number;
+  invalid: number;
 }
 
 export interface SaveServiceRequest {

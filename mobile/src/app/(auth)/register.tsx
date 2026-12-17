@@ -1,14 +1,14 @@
 import { useLocalSearchParams, router } from 'expo-router';
-import { Lock, Mail, MapPin, Store, User } from 'lucide-react-native';
+import { Lock, Mail, Store, User } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { api, ApiError, type Role, type Sector } from '@/api';
 import { useAuth } from '@/auth/auth-context';
+import { CityFields } from '@/components/city-fields';
 import { SocialButtons } from '@/components/social-buttons';
-import { AppText, BottomActionBar, Button, Chip, ErrorBanner, PhoneField, Screen, ScreenHeader, Segmented, SelectField, TextField } from '@/components/ui';
+import { AppText, BottomActionBar, Button, Chip, ErrorBanner, PhoneField, Screen, ScreenHeader, Segmented, TextField } from '@/components/ui';
 import { radius, spacing, useTheme } from '@/theme';
-import { CITIES } from '@/utils/cities';
 import { DEFAULT_COUNTRY, isCompletePhone, type Country } from '@/utils/phone';
 
 /** İşletme kaydının ilk adımındaki alanlar; hatası olan varsa o adıma dönülür. */
@@ -237,7 +237,7 @@ export default function RegisterScreen() {
               ) : null}
             </View>
             {phone}
-            <SelectField label="Şehir" icon={MapPin} value={form.city} onChange={set('city')} options={CITIES} placeholder="Şehir seçin (isteğe bağlı)" error={errors.city} />
+            <CityFields city={form.city} onCityChange={set('city')} placeholder="İl seçin (isteğe bağlı)" error={errors.city} />
           </>
         ) : (
           <>

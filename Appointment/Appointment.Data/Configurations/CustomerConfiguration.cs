@@ -25,6 +25,21 @@ namespace Appointment.Data.Configurations
         }
     }
 
+    public class BusinessCustomerConfiguration : IEntityTypeConfiguration<BusinessCustomer>
+    {
+        public void Configure(EntityTypeBuilder<BusinessCustomer> builder)
+        {
+            builder.HasKey(b => b.No);
+            builder.Property(b => b.Name).IsRequired().HasMaxLength(200);
+            builder.Property(b => b.PhoneCountryCode).IsRequired().HasMaxLength(8);
+            builder.Property(b => b.MobileNo).IsRequired().HasMaxLength(32);
+            builder.Property(b => b.Email).HasMaxLength(200);
+            builder.Property(b => b.Notes).HasMaxLength(1000);
+            builder.HasIndex(b => new { b.BusinessId, b.PhoneCountryCode, b.MobileNo }).IsUnique();
+            builder.HasOne<Business>().WithMany().HasForeignKey(b => b.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        }
+    }
+
     public class CustomerFavoriteConfiguration : IEntityTypeConfiguration<CustomerFavorite>
     {
         public void Configure(EntityTypeBuilder<CustomerFavorite> builder)
