@@ -241,14 +241,15 @@ namespace Appointment.Tests
 
             var create = await customer.PostJson("/api/appointments", new { businessId, businessServiceId = serviceId, appointmentDate = Tuesday, startHour = "10:00" });
             var id = (await create.ReadEnvelope<AppointmentDto>()).Data!.No;
-            Assert.Equal(0, await Unread(business));
+            Assert.Equal(1, await Unread(business)); // yeni randevu talebi
+            await business.PostAsync("/api/notifications/read-all", null);
 
             Assert.Equal(HttpStatusCode.OK, (await customer.PostAsync($"/api/appointments/{id}/cancel", null)).StatusCode);
 
             Assert.Equal(1, await Unread(business));
             Assert.Equal(0, await Unread(customer)); // bildirim yalnızca işletmeye gider
             var list = (await (await business.GetAsync("/api/notifications")).ReadEnvelope<List<NotificationDto>>()).Data!;
-            var notification = Assert.Single(list);
+            var notification = list[0];
             Assert.Equal("Randevu iptal edildi", notification.Title);
             Assert.Contains("Mehmet Demir", notification.Body);
             Assert.Contains("8 Ocak Salı 10:00", notification.Body);
@@ -264,8 +265,10 @@ namespace Appointment.Tests
             // İşletmenin kendi iptali bildirim üretmez
             var second = await customer.PostJson("/api/appointments", new { businessId, businessServiceId = serviceId, appointmentDate = Tuesday, startHour = "11:00" });
             var secondId = (await second.ReadEnvelope<AppointmentDto>()).Data!.No;
+            await business.PostAsync("/api/notifications/read-all", null);
             await business.PostAsync($"/api/my-business/appointments/{secondId}/cancel", null);
             Assert.Equal(0, await Unread(business));
+            Assert.Equal(1, await Unread(customer));
 
             Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/notifications")).StatusCode);
         }

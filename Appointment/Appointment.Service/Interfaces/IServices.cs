@@ -79,15 +79,6 @@ namespace Appointment.Service.Interfaces
         Task DeleteTimeOffAsync(int businessId, int employeeId, int timeOffId);
     }
 
-    public interface INotificationService
-    {
-        Task NotifyAsync(string role, int userId, string title, string body, int? appointmentId = null);
-        /// <summary>Son bildirimler, yeniden eskiye.</summary>
-        Task<List<NotificationDto>> GetAsync(string role, int userId);
-        Task<int> GetUnreadCountAsync(string role, int userId);
-        Task MarkAllReadAsync(string role, int userId);
-    }
-
     public interface IFinanceService
     {
         /// <summary>Tarih verilmezse içinde bulunulan ay.</summary>
@@ -107,6 +98,7 @@ namespace Appointment.Service.Interfaces
     {
         Task<CustomerDto> GetCustomerByIdAsync(int id);
         Task<CustomerDto> UpdateCustomerAsync(int id, UpdateCustomerRequest request);
+        Task<CustomerDto> SetAnnouncementsEnabledAsync(int id, bool enabled);
     }
 
     /// <summary>İşletmenin müşteri listesi: kendi eklediği kayıtlar ve randevu almış uygulama kullanıcıları.</summary>

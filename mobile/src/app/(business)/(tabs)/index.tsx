@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -21,6 +22,7 @@ import {
   WeekPicker,
 } from '@/components/ui';
 import { errorMessage, useApi } from '@/hooks/use-api';
+import { useLiveReload } from '@/notifications';
 import { spacing, useTheme } from '@/theme';
 import { formatDateTitle, formatPrice, formatTime, isUpcoming, sortByStart, today } from '@/utils/format';
 
@@ -31,11 +33,19 @@ export default function BusinessAppointmentsScreen() {
   const { user } = useAuth();
   const [view, setView] = useState<'day' | 'pending'>('day');
   const [date, setDate] = useState(today());
+  // Bildirime dokunularak gelindiyse istenen sekme açılır.
+  const params = useLocalSearchParams<{ view?: string; at?: string }>();
+  const [openedAt, setOpenedAt] = useState<string>();
+  if (params.at && params.at !== openedAt) {
+    setOpenedAt(params.at);
+    if (params.view === 'pending') setView('pending');
+  }
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const day = useApi(() => api.myBusiness.appointments({ from: date, to: date }), [date]);
   const pending = useApi(() => api.myBusiness.appointments({ from: today(), status: 'Pending' }));
   const current = view === 'day' ? day : pending;
+  useLiveReload(() => Promise.all([day.reload(), pending.reload()]));
 
   const active = (day.data ?? []).filter((a) => a.status !== 'Cancelled');
   const revenue = active.reduce((sum, a) => sum + a.price, 0);

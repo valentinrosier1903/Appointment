@@ -14,6 +14,8 @@ namespace Appointment.Core.Aggregates.Customer
         /// tek hesapla başka işletmelerden randevu alabilir.
         /// </summary>
         public int? LinkedBusinessId { get; set; }
+        /// <summary>İşletmelerin toplu duyurularını almak istiyor mu. Randevu bildirimlerini etkilemez.</summary>
+        public bool AnnouncementsEnabled { get; set; } = true;
         public string PasswordHash { get; set; } = string.Empty;
         public string? Address { get; set; }
         public string? Phone { get; set; }

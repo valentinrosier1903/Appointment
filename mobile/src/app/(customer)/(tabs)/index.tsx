@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { api, type BusinessSummary, type Sector } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { BusinessListCard, toggleFavorite } from '@/components/business-card';
+import { NotificationBell } from '@/components/notification-bell';
 import {
   AppText,
   Chip,
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
 import { useUserLocation } from '@/hooks/use-location';
+import { useLiveReload } from '@/notifications';
 import { radius, spacing, useTheme } from '@/theme';
 import { formatTime, sortByStart, isUpcoming } from '@/utils/format';
 
@@ -55,6 +57,7 @@ export default function ExploreScreen() {
   );
   // Yüklenemezse kart gizli kalır; asıl liste etkilenmez.
   const appointments = useApi(() => api.appointments.mine());
+  useLiveReload(appointments.reload);
   const next = sortByStart((appointments.data ?? []).filter(isUpcoming))[0];
 
   function onToggle(b: BusinessSummary) {
@@ -79,6 +82,7 @@ export default function ExploreScreen() {
           </AppText>
         </View>
         <IconButton icon={Map} label="Haritada gör" onPress={openMap} />
+        <NotificationBell />
       </View>
 
       <TextField

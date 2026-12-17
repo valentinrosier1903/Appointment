@@ -76,6 +76,31 @@ namespace Appointment.Data.Configurations
         }
     }
 
+    public class PushDeviceConfiguration : IEntityTypeConfiguration<PushDevice>
+    {
+        public void Configure(EntityTypeBuilder<PushDevice> builder)
+        {
+            builder.HasKey(b => b.No);
+            builder.Property(b => b.Token).IsRequired().HasMaxLength(200);
+            builder.Property(b => b.Platform).HasMaxLength(16);
+            builder.HasIndex(b => b.Token).IsUnique();
+            builder.HasIndex(b => b.BusinessId);
+            builder.HasIndex(b => b.CustomerId);
+        }
+    }
+
+    public class BusinessAnnouncementConfiguration : IEntityTypeConfiguration<BusinessAnnouncement>
+    {
+        public void Configure(EntityTypeBuilder<BusinessAnnouncement> builder)
+        {
+            builder.HasKey(b => b.No);
+            builder.Property(b => b.Title).IsRequired().HasMaxLength(80);
+            builder.Property(b => b.Body).IsRequired().HasMaxLength(500);
+            builder.HasIndex(b => new { b.BusinessId, b.CreatedAt });
+            builder.HasOne<Business>().WithMany().HasForeignKey(b => b.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        }
+    }
+
     public class BusinessExpenseConfiguration : IEntityTypeConfiguration<BusinessExpense>
     {
         public void Configure(EntityTypeBuilder<BusinessExpense> builder)

@@ -29,6 +29,8 @@ namespace Appointment.Service
             services.AddScoped<IAvailabilityService>(sp => sp.GetRequiredService<AvailabilityService>());
             services.AddScoped<IAppointmentService, AppointmentService>();
             services.AddScoped<INotificationService, NotificationService>();
+            services.AddScoped<IPushDeviceService, PushDeviceService>();
+            services.AddScoped<IAnnouncementService, AnnouncementService>();
             services.AddScoped<IFinanceService, FinanceService>();
             return services;
         }

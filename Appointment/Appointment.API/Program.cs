@@ -21,6 +21,18 @@ builder.Services.AddHttpClient();
 builder.Services.AddSingleton<Appointment.Service.Interfaces.IExternalTokenValidator, ExternalTokenValidator>();
 builder.Services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
 builder.Services.AddSingleton<Appointment.Service.Interfaces.IEmailSender, SmtpEmailSender>();
+builder.Services.Configure<PushOptions>(configuration.GetSection(PushOptions.SectionName));
+builder.Services.AddSingleton<IPushSender, ExpoPushSender>();
+
+// Anlık bildirimler
+builder.Services.AddSingleton<NotificationDispatcher>();
+builder.Services.AddSingleton<Appointment.Service.Interfaces.INotificationPublisher>(sp => sp.GetRequiredService<NotificationDispatcher>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationDispatcher>());
+builder.Services.AddSignalR().AddJsonProtocol(options =>
+{
+    options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.PayloadSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+});
 
 // JWT
 var jwtSection = configuration.GetSection(JwtOptions.SectionName);
@@ -50,6 +62,13 @@ builder.Services
         };
         options.Events = new JwtBearerEvents
         {
+            // WebSocket bağlantısında Authorization başlığı gönderilemez; SignalR token'ı adres satırında iletir.
+            OnMessageReceived = context =>
+            {
+                if (context.HttpContext.Request.Path.StartsWithSegments(NotificationHub.Path))
+                    context.Token = context.Request.Query["access_token"].FirstOrDefault() ?? context.Token;
+                return Task.CompletedTask;
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
@@ -143,6 +162,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationHub>(NotificationHub.Path, options => options.CloseOnAuthenticationExpiration = true);
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
 
 await app.InitializeDatabaseAsync();

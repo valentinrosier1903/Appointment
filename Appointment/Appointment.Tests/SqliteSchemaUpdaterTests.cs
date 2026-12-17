@@ -61,6 +61,7 @@ namespace Appointment.Tests
                 Assert.Equal("Eski Müşteri", customer.Name);
                 Assert.Equal("+90", customer.PhoneCountryCode);
                 Assert.Null(customer.LinkedBusinessId);
+                Assert.True(customer.AnnouncementsEnabled);
                 Assert.Empty(await db.Employees.IgnoreQueryFilters().ToListAsync());
                 Assert.Equal(0, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM EmployeeTimeOffs").SingleAsync());
                 Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sqlite_master WHERE name = 'IX_Customers_LinkedBusinessId'").SingleAsync());

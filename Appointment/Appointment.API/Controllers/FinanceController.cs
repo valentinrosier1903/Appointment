@@ -43,34 +43,4 @@ namespace Appointment.API.Controllers
             return ServiceResponse<bool>.Ok(true, "Gider silindi.");
         }
     }
-
-    /// <summary>Giriş yapmış kullanıcının (işletme ya da müşteri) uygulama içi bildirimleri.</summary>
-    [ApiController]
-    [Authorize]
-    [Route("api/notifications")]
-    public class NotificationsController : ControllerBase
-    {
-        private readonly INotificationService _notificationService;
-
-        public NotificationsController(INotificationService notificationService)
-        {
-            _notificationService = notificationService;
-        }
-
-        /// <summary>Son 50 bildirim, yeniden eskiye.</summary>
-        [HttpGet]
-        public async Task<ServiceResponse<List<NotificationDto>>> Get() =>
-            ServiceResponse<List<NotificationDto>>.Ok(await _notificationService.GetAsync(User.GetRole(), User.GetUserId()));
-
-        [HttpGet("unread-count")]
-        public async Task<ServiceResponse<int>> UnreadCount() =>
-            ServiceResponse<int>.Ok(await _notificationService.GetUnreadCountAsync(User.GetRole(), User.GetUserId()));
-
-        [HttpPost("read-all")]
-        public async Task<ServiceResponse<bool>> ReadAll()
-        {
-            await _notificationService.MarkAllReadAsync(User.GetRole(), User.GetUserId());
-            return ServiceResponse<bool>.Ok(true);
-        }
-    }
 }

@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
+import { NotificationsProvider } from '@/notifications';
 import { ThemeProvider, useTheme } from '@/theme';
 import { useAppFonts } from '@/theme/use-app-fonts';
 
@@ -45,7 +46,9 @@ function ThemedNavigation() {
   return (
     <NavigationThemeProvider value={theme}>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <RootNavigator />
+      <NotificationsProvider>
+        <RootNavigator />
+      </NotificationsProvider>
     </NavigationThemeProvider>
   );
 }

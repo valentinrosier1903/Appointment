@@ -2,10 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { api, type AuthResponse, type ExternalProvider, type AuthUser, type RegisterBusinessRequest, type RegisterCustomerRequest, type Role } from '@/api';
 import { setAuthToken, setUnauthorizedHandler } from '@/api/client';
+import { unregisterPush } from '@/notifications/push';
 import { sessionStorage } from './storage';
 
 interface AuthState {
   user: AuthUser | null;
+  /** API oturum anahtarı; anlık bildirim bağlantısı için. */
+  token: string | null;
   isLoading: boolean;
   login: (email: string, password: string, role: Role) => Promise<void>;
   registerCustomer: (body: RegisterCustomerRequest) => Promise<void>;
@@ -63,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(
     () => ({
       user: session?.user ?? null,
+      token: session?.token ?? null,
       isLoading,
       login: async (email, password, role) => persist(await api.auth.login(email.trim(), password, role)),
       registerCustomer: async (body) => persist(await api.auth.registerCustomer(body)),
@@ -70,7 +74,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       externalLogin: async (provider, token, role) => persist(await api.auth.externalLogin(provider, token, role)),
       resetPassword: async (email, role, code, newPassword) =>
         persist(await api.auth.resetPassword(email.trim(), role, code.trim(), newPassword)),
-      logout: () => persist(null),
+      logout: async () => {
+        await unregisterPush();
+        await persist(null);
+      },
       switchRole: async () => persist(await api.auth.switchRole()),
       updateUserName: (name) => {
         if (!session) return;

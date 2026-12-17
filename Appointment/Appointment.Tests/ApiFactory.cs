@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Appointment.API.Infrastructure;
 using Appointment.Service.Exceptions;
 using Appointment.Service.Interfaces;
 using Microsoft.AspNetCore.Hosting;
@@ -19,6 +20,7 @@ namespace Appointment.Tests
         public static readonly DateTimeOffset Now = new(2030, 1, 7, 6, 0, 0, TimeSpan.Zero);
         public FakeTimeProvider Clock { get; } = new(Now);
         public FakeEmailSender Emails { get; } = new();
+        public FakePushSender Push { get; } = new();
         private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"appointment-test-{Guid.NewGuid():N}.db");
 
         public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -43,6 +45,8 @@ namespace Appointment.Tests
                 services.AddSingleton<IExternalTokenValidator, FakeExternalTokenValidator>();
                 services.RemoveAll<IEmailSender>();
                 services.AddSingleton<IEmailSender>(Emails);
+                services.RemoveAll<IPushSender>();
+                services.AddSingleton<IPushSender>(Push);
             });
         }
 
@@ -87,6 +91,21 @@ namespace Appointment.Tests
                 return System.Text.RegularExpressions.Regex.Match(body, @"\b\d{6}\b").Value;
             }
         }
+    }
+
+    /// <summary>Telefonlara gidecek bildirimleri bellekte tutar; "gone" içeren token'lar silinmiş uygulama sayılır.</summary>
+    public class FakePushSender : IPushSender
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<PushMessage> Sent { get; } = new();
+
+        public Task<PushResult> SendAsync(IReadOnlyList<PushMessage> messages, CancellationToken cancellationToken)
+        {
+            foreach (var m in messages) Sent.Enqueue(m);
+            return Task.FromResult(new PushResult(new(), messages.Select(m => m.To).Where(t => t.Contains("gone")).ToList()));
+        }
+
+        public Task<List<string>> CheckReceiptsAsync(IReadOnlyList<PushTicket> tickets, CancellationToken cancellationToken) =>
+            Task.FromResult(new List<string>());
     }
 
     public record Envelope<T>(bool Success, string? Message, T? Data, Dictionary<string, string[]>? Errors);

@@ -151,13 +151,36 @@ export interface Employee {
   permission: EmployeePermission;
 }
 
+export type NotificationType = 'General' | 'AppointmentRequested' | 'AppointmentApproved' | 'AppointmentCancelled' | 'Announcement';
+
 export interface AppNotification {
   no: number;
+  /** Alıcının rolü; işletme sahibi müşteri modundayken işletme bildirimi de alabilir. */
+  role: Role;
+  type: NotificationType;
   title: string;
   body: string;
   appointmentId?: number;
+  /** Müşteri bildirimlerinde ilgili işletme. */
+  businessId?: number;
   isRead: boolean;
   createdAt: string; // UTC ISO
+}
+
+export interface Announcement {
+  no: number;
+  title: string;
+  body: string;
+  recipientCount: number;
+  createdAt: string; // UTC ISO
+}
+
+export interface AnnouncementOverview {
+  /** Şu an duyuru gönderilse kaç müşteriye ulaşır. */
+  audienceCount: number;
+  /** Son 24 saatteki sınırdan kalan gönderim hakkı. */
+  remainingToday: number;
+  items: Announcement[];
 }
 
 export interface Expense {
@@ -242,6 +265,8 @@ export interface Customer {
   phoneCountryCode: string;
   mobileNo: string;
   linkedBusinessId?: number | null;
+  /** İşletme duyurularını alıyor mu. */
+  announcementsEnabled: boolean;
   address?: string;
   phone?: string;
   city?: string;

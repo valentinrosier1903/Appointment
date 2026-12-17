@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Clock, Eye, MapPin, Share2, Store, Users } from 'lucide-react-native';
+import { Clock, Eye, MapPin, Megaphone, Share2, Store, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -69,6 +69,7 @@ export default function BusinessSettingsScreen() {
             onPress={() => router.push('/work-hours')}
           />
           <ListRow icon={Users} title="Müşteriler" subtitle="Müşteri ekleyin, rehberinizden aktarın" onPress={() => router.push('/customers')} />
+          <ListRow icon={Megaphone} title="Duyurular" subtitle="Müşterilerinize toplu bildirim gönderin" onPress={() => router.push('/announcements')} />
         </ListGroup>
       </Section>
 

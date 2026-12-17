@@ -18,7 +18,7 @@ export default function BusinessLayout() {
       <Stack.Screen name="customers" />
       <Stack.Screen name="customer-form" options={{ presentation: 'modal' }} />
       <Stack.Screen name="contacts-import" />
-      <Stack.Screen name="notifications" />
+      <Stack.Screen name="announcements" />
       <Stack.Screen name="expense-form" options={{ presentation: 'modal' }} />
     </Stack>
   );

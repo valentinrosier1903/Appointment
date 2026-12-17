@@ -1,5 +1,7 @@
 import { http } from './client';
 import type {
+  Announcement,
+  AnnouncementOverview,
   AppNotification,
   Appointment,
   AppointmentStatus,
@@ -88,11 +90,15 @@ export const api = {
     list: () => http.get<AppNotification[]>('/api/notifications'),
     unreadCount: () => http.get<number>('/api/notifications/unread-count'),
     readAll: () => http.post<boolean>('/api/notifications/read-all'),
+    /** Uygulama kapalıyken bildirim alacak telefonu hesaba bağlar. */
+    registerDevice: (token: string, platform: string) => http.post<boolean>('/api/notifications/devices', { token, platform }),
+    removeDevice: (token: string) => http.delete<boolean>(`/api/notifications/devices?token=${encodeURIComponent(token)}`),
   },
 
   customer: {
     me: () => http.get<Customer>('/api/customers/me'),
     update: (body: UpdateCustomerRequest) => http.put<Customer>('/api/customers/me', body),
+    setAnnouncements: (enabled: boolean) => http.put<Customer>('/api/customers/me/announcements', { enabled }),
   },
 
   myBusiness: {
@@ -135,6 +141,10 @@ export const api = {
     /** Rehberden toplu ekleme; kayıtlı ve geçersiz numaralar atlanır. */
     importCustomers: (customers: { name: string; phoneCountryCode: string; mobileNo: string }[]) =>
       http.post<ImportCustomersResult>('/api/my-business/customers/import', { customers }),
+    /** Müşterilere toplu duyuru. */
+    announcements: () => http.get<AnnouncementOverview>('/api/my-business/announcements'),
+    sendAnnouncement: (body: { title: string; body: string }) => http.post<Announcement>('/api/my-business/announcements', body),
+
     appointments: (query: { from?: string; to?: string; status?: AppointmentStatus }) =>
       http.get<Appointment[]>('/api/my-business/appointments', query),
     approve: (id: number) => http.post<Appointment>(`/api/my-business/appointments/${id}/approve`),

@@ -28,5 +28,10 @@ namespace Appointment.API.Controllers
         [HttpPut]
         public async Task<ServiceResponse<CustomerDto>> Update(UpdateCustomerRequest request) =>
             ServiceResponse<CustomerDto>.Ok(await _customerService.UpdateCustomerAsync(User.GetUserId(), request), "Profil güncellendi.");
+
+        /// <summary>İşletme duyurularını açar ya da kapatır. Randevu bildirimleri her zaman gelir.</summary>
+        [HttpPut("announcements")]
+        public async Task<ServiceResponse<CustomerDto>> SetAnnouncements(AnnouncementPreferenceRequest request) =>
+            ServiceResponse<CustomerDto>.Ok(await _customerService.SetAnnouncementsEnabledAsync(User.GetUserId(), request.Enabled));
     }
 }

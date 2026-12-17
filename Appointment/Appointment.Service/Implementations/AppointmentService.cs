@@ -55,7 +55,11 @@ namespace Appointment.Service.Implementations
                 Status = AppointmentStatus.Pending
             };
             await _appointmentRepository.AddAsync(appointment);
-            return await GetAppointmentAsync(appointment.No);
+
+            var created = await WithDetails().AsNoTracking().FirstAsync(a => a.No == appointment.No);
+            await _notifications.NotifyAsync(ToBusiness(created, NotificationType.AppointmentRequested, "Yeni randevu talebi",
+                $"{CustomerName(created)}, {When(created)} için {created.BusinessService?.Name} randevusu istedi.{EmployeeNote(created)} Onayınızı bekliyor."));
+            return created.ToDto();
         }
 
         public async Task<List<AppointmentDto>> GetCustomerAppointmentsAsync(int customerId)
@@ -105,20 +109,34 @@ namespace Appointment.Service.Implementations
             return cancelled.ToDto();
         }
 
-        /// <summary>Müşteri iptalinde işletmeye uygulama içi bildirim ve e-posta gönderir.</summary>
+        /// <summary>Müşteri iptalinde işletmeye anlık bildirim ve e-posta gönderir.</summary>
         private async Task NotifyBusinessOfCancellationAsync(BusinessAppointment a)
         {
-            var tr = CultureInfo.GetCultureInfo("tr-TR");
-            var when = $"{a.AppointmentDate.ToString("d MMMM dddd", tr)} {a.StartHour:HH\\:mm}";
-            var who = a.Customer?.Name ?? "Müşteri";
-            var body = $"{who}, {when} tarihli {a.BusinessService?.Name} randevusunu iptal etti."
-                       + (a.Employee != null ? $" Çalışan: {a.Employee.FullName}." : string.Empty)
-                       + " Bu saat yeniden randevuya açıldı.";
+            const string title = "Randevu iptal edildi";
+            var body = $"{CustomerName(a)}, {When(a)} tarihli {a.BusinessService?.Name} randevusunu iptal etti.{EmployeeNote(a)} Bu saat yeniden randevuya açıldı.";
 
-            await _notifications.NotifyAsync(UserRoles.Business, a.BusinessId, "Randevu iptal edildi", body, a.No);
+            await _notifications.NotifyAsync(ToBusiness(a, NotificationType.AppointmentCancelled, title, body));
             if (!string.IsNullOrWhiteSpace(a.Business?.Mail))
-                await _emailSender.SendAsync(a.Business.Mail, "Randevu iptal edildi", body);
+                await _emailSender.SendAsync(a.Business.Mail, title, body);
         }
+
+        private static string CustomerName(BusinessAppointment a) => a.Customer?.Name ?? "Müşteri";
+
+        private static string When(BusinessAppointment a) =>
+            $"{a.AppointmentDate.ToString("d MMMM dddd", CultureInfo.GetCultureInfo("tr-TR"))} {a.StartHour:HH\\:mm}";
+
+        private static string EmployeeNote(BusinessAppointment a) =>
+            a.Employee != null ? $" Çalışan: {a.Employee.FullName}." : string.Empty;
+
+        private static UserNotification ToBusiness(BusinessAppointment a, NotificationType type, string title, string body) => new()
+        {
+            Role = UserRoles.Business, UserId = a.BusinessId, Type = type, Title = title, Body = body, AppointmentId = a.No
+        };
+
+        private static UserNotification ToCustomer(BusinessAppointment a, NotificationType type, string title, string body) => new()
+        {
+            Role = UserRoles.Customer, UserId = a.CustomerId, Type = type, Title = title, Body = body, AppointmentId = a.No, BusinessId = a.BusinessId
+        };
 
         public async Task<AppointmentDto> ChangeStatusByBusinessAsync(int businessId, int appointmentId, AppointmentStatus newStatus)
         {
@@ -151,9 +169,19 @@ namespace Appointment.Service.Implementations
                 appointment.CommissionAmount = Math.Round(appointment.Price * rate / 100m, 2, MidpointRounding.AwayFromZero);
             }
 
+            var wasPending = appointment.Status == AppointmentStatus.Pending;
             appointment.Status = newStatus;
             await _appointmentRepository.UpdateAsync(appointment);
-            return await GetAppointmentAsync(appointmentId);
+
+            var changed = await WithDetails().AsNoTracking().FirstAsync(a => a.No == appointmentId);
+            var what = $"{changed.Business?.Name}, {When(changed)} tarihli {changed.BusinessService?.Name}";
+            if (newStatus == AppointmentStatus.Approved)
+                await _notifications.NotifyAsync(ToCustomer(changed, NotificationType.AppointmentApproved, "Randevunuz onaylandı", $"{what} randevunuzu onayladı."));
+            else if (newStatus == AppointmentStatus.Cancelled)
+                await _notifications.NotifyAsync(ToCustomer(changed, NotificationType.AppointmentCancelled,
+                    wasPending ? "Randevu talebiniz reddedildi" : "Randevunuz iptal edildi",
+                    $"{what} {(wasPending ? "randevu talebinizi reddetti" : "randevunuzu iptal etti")}. Dilerseniz başka bir saat seçebilirsiniz."));
+            return changed.ToDto();
         }
 
         private IQueryable<BusinessAppointment> WithDetails() =>

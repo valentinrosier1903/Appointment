@@ -6,7 +6,7 @@ import { api, API_URL, type Customer } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { RoleSwitchSection, ThemeSection } from '@/components/preferences';
 import { AccountSection } from '@/components/profile-section';
-import { AppText, Avatar, Button, Card, ErrorBanner, LoadingView, notify, PhoneField, Screen, ScreenHeader, Section, TextField } from '@/components/ui';
+import { AppText, Avatar, Button, Card, ErrorBanner, ListGroup, LoadingView, notify, PhoneField, Screen, ScreenHeader, Section, SwitchRow, TextField } from '@/components/ui';
 import { errorMessage, useApi } from '@/hooks/use-api';
 import { spacing, useTheme } from '@/theme';
 import { countryByDial, formatPhone, isCompletePhone } from '@/utils/phone';
@@ -65,6 +65,29 @@ function ProfileForm({ customer }: { customer: Customer }) {
   );
 }
 
+/** Duyurular kapatılabilir; randevu bildirimleri her zaman gelir. */
+function AnnouncementPreference({ customer }: { customer: Customer }) {
+  const [enabled, setEnabled] = useState(customer.announcementsEnabled);
+
+  async function change(next: boolean) {
+    setEnabled(next);
+    try {
+      await api.customer.setAnnouncements(next);
+    } catch (e) {
+      setEnabled(!next);
+      notify('Kaydedilemedi', errorMessage(e));
+    }
+  }
+
+  return (
+    <Section title="Bildirimler">
+      <ListGroup>
+        <SwitchRow title="İşletme duyuruları" subtitle="Kampanya ve haberler. Randevu bildirimleri her zaman gelir." value={enabled} onChange={(v) => void change(v)} />
+      </ListGroup>
+    </Section>
+  );
+}
+
 export default function CustomerProfileScreen() {
   const { colors } = useTheme();
   const { data, loading, error, refresh } = useApi(() => api.customer.me());
@@ -94,6 +117,7 @@ export default function CustomerProfileScreen() {
           ) : null}
 
           <RoleSwitchSection />
+          {data ? <AnnouncementPreference key={`duyuru-${data.no}`} customer={data} /> : null}
           <ThemeSection />
           {data ? <ProfileForm key={data.no} customer={data} /> : null}
           <AccountSection />

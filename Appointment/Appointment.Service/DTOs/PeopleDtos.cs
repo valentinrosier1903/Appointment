@@ -85,6 +85,8 @@ namespace Appointment.Service.DTOs
         public string PhoneCountryCode { get; set; } = "+90";
         public string MobileNo { get; set; } = string.Empty;
         public int? LinkedBusinessId { get; set; }
+        /// <summary>İşletme duyurularını alıyor mu.</summary>
+        public bool AnnouncementsEnabled { get; set; }
         public string? Address { get; set; }
         public string? Phone { get; set; }
         public string? City { get; set; }
@@ -145,6 +147,11 @@ namespace Appointment.Service.DTOs
         public int Added { get; set; }
         public int AlreadyRegistered { get; set; }
         public int Invalid { get; set; }
+    }
+
+    public class AnnouncementPreferenceRequest
+    {
+        public bool Enabled { get; set; }
     }
 
     public class UpdateCustomerRequest

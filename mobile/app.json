@@ -67,11 +67,25 @@
           "contactsPermission": "Rehberinizden seçtiğiniz kişileri müşteri olarak ekleyebilmek için kişilerinize erişilir."
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#1F6F5C",
+          "defaultChannel": "randevu"
+        }
+      ],
       "expo-font"
     ],
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0b77e002-364d-4850-ba9f-99f846c625ea"
+      }
+    },
+    "owner": "goceni"
   }
 }

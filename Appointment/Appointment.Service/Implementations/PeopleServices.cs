@@ -188,5 +188,14 @@ namespace Appointment.Service.Implementations
             await _customerRepository.UpdateAsync(customer);
             return customer.ToDto();
         }
+
+        public async Task<CustomerDto> SetAnnouncementsEnabledAsync(int id, bool enabled)
+        {
+            var customer = await _customerRepository.GetByIdAsync(id)
+                ?? throw new NotFoundException($"Müşteri bulunamadı (No: {id}).");
+            customer.AnnouncementsEnabled = enabled;
+            await _customerRepository.UpdateAsync(customer);
+            return customer.ToDto();
+        }
     }
 }

@@ -67,13 +67,14 @@ Tüm yanıtlar `{ success, message, data, errors }` zarfındadır. Korumalı end
 | Müşteri | `GET/PUT /api/customers/me`, `GET /api/favorites`, `PUT/DELETE /api/favorites/{businessId}`, `GET/POST /api/appointments`, `POST /api/appointments/{id}/cancel` |
 | İşletme | `GET/PUT/DELETE /api/my-business`, `PUT /api/my-business/info`, `…/services`, `…/employees`, `GET/POST …/employees/{id}/time-offs`, `DELETE …/employees/{id}/time-offs/{timeOffId}`, `GET/PUT …/work-hours`, `GET/POST …/customers`, `PUT/DELETE …/customers/{recordNo}`, `POST …/customers/import`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete` |
 | Kasa | `GET /api/my-business/finance/summary?from=&to=`, `GET/POST /api/my-business/finance/expenses`, `DELETE /api/my-business/finance/expenses/{id}` |
-| Bildirim | `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/read-all` |
+| Bildirim | `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/read-all`, `POST/DELETE /api/notifications/devices`, anlık kanal: `/hubs/notifications` (SignalR) |
+| Duyuru | `GET/POST /api/my-business/announcements`, `PUT /api/customers/me/announcements` (müşterinin tercihi) |
 
 **Müsait saat kuralları:** İşletmenin o günkü çalışma saatleri içinde, hizmet süresi kadar boşluk aranır. Çalışanı olmayan işletme aynı anda tek randevu alır. Çalışan varsa hizmeti verebilen en az bir çalışanın boş olması gerekir. Çalışan seçilmezse boş olan biri otomatik atanır. Çalışanın izin (off) saat aralığıyla çakışan saatlerde o çalışan müsait sayılmaz. Geçmiş saatler ve `MaxAdvanceDays`'ten ilerideki günler listelenmez. Randevu, saati gelmeden "tamamlandı" yapılamaz.
 
 **Şifremi unuttum:** `forgot-password { email, role }` hesabın e-postasına 15 dakika geçerli 6 haneli kod gönderir (hesap yoksa da aynı yanıt döner; 60 saniyede bir kod). `reset-password { email, role, code, newPassword }` şifreyi değiştirir ve oturum token'ı döner; 5 hatalı denemede kod geçersiz olur.
 
-**İptal bildirimi:** Müşteri randevusunu iptal ettiğinde işletmeye uygulama içi bildirim (zil) düşer ve işletme e-postasına bilgi gönderilir (`Email:Host` boşsa yalnızca log'a yazılır). Anlık (push) bildirim yoktur.
+**Bildirimler:** Yeni talep ve müşteri iptali işletmeye, onay/ret/iptal müşteriye anında gider (ayrıntı: [Bildirimler](#bildirimler)). Müşteri iptalinde işletme e-postasına da bilgi gönderilir (`Email:Host` boşsa yalnızca log'a yazılır).
 
 **Müşteri defteri:** İşletme müşterilerini elle ya da telefon rehberinden ekler (`BusinessCustomers` tablosu). Bu kayıtlar uygulama hesabı değildir; yalnızca ekleyen işletme görür. Liste, uygulamadan randevu alan müşterileri de içerir ve aynı telefon tek satırda birleşir. Toplu eklemede kayıtlı ve geçersiz numaralar atlanır.
 
@@ -102,7 +103,7 @@ cd mobile && npx expo start
 
 **Müşteri:** Keşfet (arama, sektör filtresi, favori şeridi, konuma göre sıralama), Harita (yakındaki işletmeler, yarıçap seçimi), Favoriler, İşletme detayı (ara, yol tarifi, favorile, harita önizlemesi), Randevu al (hizmet → çalışan → tarih → saat), Randevular (yaklaşan/geçmiş, iptal, tekrar al), Profil.
 
-**İşletme:** Randevular (günlük takvim, tahmini ciro, onay bekleyenler; onayla/reddet/tamamla; iptal bildirimleri için zil), Hizmetler, Ekip (çalışanın verdiği hizmetler, yetkileri, izin saatleri ve komisyon oranı), Kasa (gelir, gider, komisyon, net kazanç; gider ekleme), İşletme (bilgiler, haritadaki konum, çalışma saatleri, müşteriler).
+**İşletme:** Randevular (günlük takvim, tahmini ciro, onay bekleyenler; onayla/reddet/tamamla; bildirimler için zil), Hizmetler, Ekip (çalışanın verdiği hizmetler, yetkileri, izin saatleri ve komisyon oranı), Kasa (gelir, gider, komisyon, net kazanç; gider ekleme), İşletme (bilgiler, haritadaki konum, çalışma saatleri, müşteriler, duyurular).
 
 **Ortak:** Açık / Koyu / Sistem tema seçimi (Profil ve İşletme sekmesinde, cihazda saklanır), ülke kodlu ve şablonlu telefon alanı, işletme ↔ müşteri modu geçişi.
 
@@ -128,6 +129,24 @@ Geliştirmede ayar gerekmez: bağlantı yerel ağdaki API'yi gösterir, "Uygulam
 | `AppleTeamId`, `AndroidCertFingerprints` | Bağlantının tarayıcıya uğramadan uygulamada açılması için |
 
 Son satırın çalışması için uygulama da `SHARE_HOST=<PublicBaseUrl alan adı>` ortam değişkeniyle derlenmelidir (`mobile/app.config.js`).
+
+### Bildirimler
+
+| Olay | Alıcı |
+| --- | --- |
+| Müşteri randevu aldı, randevusunu iptal etti | İşletme |
+| İşletme onayladı, reddetti, iptal etti | Müşteri |
+| İşletme duyuru gönderdi | Randevu almış ya da favorilerine eklemiş, duyuruları kapatmamış müşteriler (24 saatte en fazla 3 duyuru) |
+
+Her bildirim iki yoldan iletilir:
+
+1. **Uygulama açıkken:** SignalR bağlantısıyla anında; ekranın üstünde görünür, açık olan randevu listesi kendiliğinden yenilenir. Ek kurulum gerekmez.
+2. **Uygulama kapalıyken:** Expo Push Service ile telefon bildirimi. Başlık ve metin (müşteri/işletme adı, randevu saati) Expo ve Apple/Google üzerinden geçer. Kurulumu:
+   - EAS projesi hazır: `@goceni/appointment-mobile`, kimliği `app.json` → `expo.extra.eas.projectId` alanında. Başka bir Expo hesabı kullanacaksanız `npx eas-cli@latest init` ile yenisini oluşturun.
+   - **iPhone:** Expo Go ile denenebilir. Kendi uygulamanız için ücretli Apple Developer hesabı ve EAS derlemesi gerekir.
+   - **Android:** Expo Go'da push yoktur; derleme gerekir. Firebase'den `google-services.json` dosyasını `mobile/` içine koyun ve FCM V1 anahtarını `npx eas-cli@latest credentials` ile Expo'ya yükleyin.
+
+API'de `Push:Enabled=false` yalnızca 2. yolu kapatır. API birden fazla sunucuda çalıştırılacaksa SignalR için ortak bir ara katman (ör. Redis backplane) eklenmelidir.
 
 ### Harita
 

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -20,7 +20,9 @@ import {
   Segmented,
   SoftButton,
 } from '@/components/ui';
+import { NotificationBell } from '@/components/notification-bell';
 import { errorMessage, useApi } from '@/hooks/use-api';
+import { useLiveReload } from '@/notifications';
 import { spacing, useTheme } from '@/theme';
 import { formatPrice, formatTime, isUpcoming, sortByStart } from '@/utils/format';
 import { directionsTarget, openDirections, openInCalendar } from '@/utils/links';
@@ -32,7 +34,15 @@ export default function MyAppointmentsScreen() {
   const { colors } = useTheme();
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   const [busyId, setBusyId] = useState<number | null>(null);
-  const { data, loading, error, refreshing, refresh, setData } = useApi(() => api.appointments.mine());
+  const { data, loading, error, refreshing, refresh, reload, setData } = useApi(() => api.appointments.mine());
+  useLiveReload(reload);
+  // Bildirime dokunularak gelindiyse istenen sekme açılır.
+  const params = useLocalSearchParams<{ tab?: string; at?: string }>();
+  const [openedAt, setOpenedAt] = useState<string>();
+  if (params.at && params.at !== openedAt) {
+    setOpenedAt(params.at);
+    setTab(params.tab === 'past' ? 'past' : 'upcoming');
+  }
 
   const upcoming = sortByStart((data ?? []).filter(isUpcoming));
   const past = sortByStart((data ?? []).filter((a) => !isUpcoming(a))).reverse();
@@ -68,7 +78,7 @@ export default function MyAppointmentsScreen() {
 
   return (
     <Screen contentStyle={styles.content} refreshing={refreshing} onRefresh={refresh}>
-      <ScreenHeader title="Randevularım" subtitle={upcoming.length ? `${upcoming.length} yaklaşan randevunuz var` : 'Yaklaşan randevunuz yok'} />
+      <ScreenHeader title="Randevularım" subtitle={upcoming.length ? `${upcoming.length} yaklaşan randevunuz var` : 'Yaklaşan randevunuz yok'} right={<NotificationBell />} />
       <Segmented
         value={tab}
         onChange={setTab}

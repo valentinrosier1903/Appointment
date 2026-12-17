@@ -178,6 +178,7 @@ namespace Appointment.Service.Mappers
             PhoneCountryCode = c.PhoneCountryCode,
             MobileNo = c.MobileNo,
             LinkedBusinessId = c.LinkedBusinessId,
+            AnnouncementsEnabled = c.AnnouncementsEnabled,
             Address = c.Address,
             Phone = c.Phone,
             City = c.City,

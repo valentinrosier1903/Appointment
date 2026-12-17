@@ -9,61 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Appointment.Service.Implementations
 {
-    public class NotificationService : INotificationService
-    {
-        private const int ListLimit = 50;
-        private readonly IRepository<UserNotification> _notifications;
-        private readonly TimeProvider _timeProvider;
-
-        public NotificationService(IRepository<UserNotification> notifications, TimeProvider timeProvider)
-        {
-            _notifications = notifications;
-            _timeProvider = timeProvider;
-        }
-
-        public Task NotifyAsync(string role, int userId, string title, string body, int? appointmentId = null) =>
-            _notifications.AddAsync(new UserNotification
-            {
-                Role = role,
-                UserId = userId,
-                Title = title,
-                Body = body,
-                AppointmentId = appointmentId,
-                CreatedAt = _timeProvider.GetUtcNow().UtcDateTime
-            });
-
-        public async Task<List<NotificationDto>> GetAsync(string role, int userId)
-        {
-            var list = await Mine(role, userId).AsNoTracking()
-                .OrderByDescending(n => n.No)
-                .Take(ListLimit)
-                .ToListAsync();
-            return list.Select(n => new NotificationDto
-            {
-                No = n.No,
-                Title = n.Title,
-                Body = n.Body,
-                AppointmentId = n.AppointmentId,
-                IsRead = n.IsRead,
-                CreatedAt = DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc)
-            }).ToList();
-        }
-
-        public Task<int> GetUnreadCountAsync(string role, int userId) =>
-            Mine(role, userId).CountAsync(n => !n.IsRead);
-
-        public async Task MarkAllReadAsync(string role, int userId)
-        {
-            var unread = await Mine(role, userId).Where(n => !n.IsRead).ToListAsync();
-            if (unread.Count == 0) return;
-            foreach (var n in unread) n.IsRead = true;
-            await _notifications.SaveChangesAsync();
-        }
-
-        private IQueryable<UserNotification> Mine(string role, int userId) =>
-            _notifications.Query().Where(n => n.Role == role && n.UserId == userId);
-    }
-
     /// <summary>
     /// Gelir: tamamlanan randevular. Gider: işletmenin elle girdiği kayıtlar.
     /// Komisyon: randevu tamamlanırken çalışanın o andaki oranıyla hesaplanıp randevuya yazılan tutar.

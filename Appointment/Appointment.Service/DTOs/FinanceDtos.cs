@@ -2,17 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Appointment.Service.DTOs
 {
-    public class NotificationDto
-    {
-        public int No { get; set; }
-        public string Title { get; set; } = string.Empty;
-        public string Body { get; set; } = string.Empty;
-        public int? AppointmentId { get; set; }
-        public bool IsRead { get; set; }
-        /// <summary>UTC.</summary>
-        public DateTime CreatedAt { get; set; }
-    }
-
     public class ExpenseDto
     {
         public int No { get; set; }

@@ -29,6 +29,8 @@ namespace Appointment.Data.Context
         public DbSet<EmployeeTimeOff> EmployeeTimeOffs => Set<EmployeeTimeOff>();
         public DbSet<PasswordResetCode> PasswordResetCodes => Set<PasswordResetCode>();
         public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+        public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+        public DbSet<BusinessAnnouncement> BusinessAnnouncements => Set<BusinessAnnouncement>();
         public DbSet<BusinessExpense> BusinessExpenses => Set<BusinessExpense>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
