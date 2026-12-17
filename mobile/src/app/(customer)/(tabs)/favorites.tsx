@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
 import { api, type BusinessSummary } from '@/api';
-import { BusinessCard, toggleFavorite } from '@/components/business-card';
-import { Button, EmptyState, ErrorBanner, Hero, LoadingView, Screen } from '@/components/ui';
+import { BusinessListCard, toggleFavorite } from '@/components/business-card';
+import { EmptyState, ErrorBanner, LoadingView, Screen, ScreenHeader } from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
 import { useUserLocation } from '@/hooks/use-location';
+import { spacing } from '@/theme';
 
 export default function FavoritesScreen() {
   const { coords } = useUserLocation();
@@ -26,23 +28,22 @@ export default function FavoritesScreen() {
   const count = data?.length ?? 0;
 
   return (
-    <Screen
-      refreshing={refreshing}
-      onRefresh={refresh}
-      hero={<Hero title="Favorilerim" subtitle={count ? `${count} kayıtlı işletme · tek dokunuşla randevu alın` : 'Sık gittiğiniz işletmeler burada durur'} />}>
-      {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
-      {loading ? (
-        <LoadingView />
-      ) : count === 0 ? (
-        <EmptyState
-          icon="heart-outline"
-          title="Henüz favoriniz yok"
-          message="Bir işletmenin kartındaki kalbe dokunarak favorilerinize ekleyin; bir dahaki sefere aramanıza gerek kalmaz."
-          action={<Button title="İşletmeleri keşfet" icon="compass-outline" onPress={() => router.navigate('/(customer)/(tabs)')} />}
-        />
-      ) : (
-        data!.map((b) => <BusinessCard key={b.no} business={b} onToggleFavorite={onToggle} />)
-      )}
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <ScreenHeader title="Favoriler" subtitle={count ? `${count} kayıtlı işletme` : 'Sık gittiğiniz işletmeler burada durur'} />
+      <View style={styles.list}>
+        {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
+        {loading ? (
+          <LoadingView />
+        ) : count === 0 ? (
+          error ? null : <EmptyState message="Beğendiğiniz işletmeleri kalple kaydedin." actionLabel="İşletmeleri keşfet" onAction={() => router.navigate('/(customer)/(tabs)')} />
+        ) : (
+          data!.map((b) => <BusinessListCard key={b.no} business={b} onToggleFavorite={onToggle} />)
+        )}
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.sm },
+});

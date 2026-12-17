@@ -1,23 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { CircleAlert, CircleCheck, LocateFixed, Search, Store, Trash2, User } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { api, type Sector } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { AppMap } from '@/components/app-map';
-import { PhoneField } from '@/components/phone-field';
-import { AppText, Button, Card, Chip, ChipScroller, ErrorBanner, FieldLabel, LoadingView, notify, Row, Screen, SectionHeader, TextField } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { AppText, Button, Card, Chip, FormScreen, Icon, notify, PhoneField, Section, TextField } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
 import { DEFAULT_CENTER, requestLocation, type Coords } from '@/hooks/use-location';
-import { useTheme } from '@/hooks/use-theme';
+import { spacing, useTheme } from '@/theme';
 import { countryByDial, DEFAULT_COUNTRY, isCompletePhone, type Country } from '@/utils/phone';
-import { sectorIcon } from '@/utils/sector';
 
+/** İşletme bilgileri; `section=location` ile yalnızca haritadaki konum düzenlenir. */
 export default function BusinessEditScreen() {
-  const c = useTheme();
+  const { colors } = useTheme();
+  const locationOnly = useLocalSearchParams<{ section?: string }>().section === 'location';
   const { updateUserName } = useAuth();
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -91,7 +90,7 @@ export default function BusinessEditScreen() {
   }
 
   async function save() {
-    if (!isCompletePhone(form.phoneNumber, country)) {
+    if (!locationOnly && !isCompletePhone(form.phoneNumber, country)) {
       setError('Telefon numarasını eksiksiz giriniz.');
       return;
     }
@@ -122,21 +121,46 @@ export default function BusinessEditScreen() {
     }
   }
 
-  if (loading) return <LoadingView />;
+  if (locationOnly)
+    return (
+      <FormScreen title="Haritadaki konum" submitTitle="Konumu kaydet" onSubmit={save} saving={saving} loading={loading} ready={'name' in form} error={error}>
+        <AppText color={colors.textMuted}>Haritaya dokunarak iğneyi işletmenizin yerine koyun.</AppText>
+        <Card style={styles.map}>
+          <AppMap center={mapCenter} radiusKm={coords ? 0.8 : 8} pin={coords} onPick={setCoords} />
+        </Card>
+        <View style={styles.status}>
+          <Icon icon={coords ? CircleCheck : CircleAlert} color={coords ? colors.accent : colors.warningText} />
+          <View style={styles.fill}>
+            <AppText variant="cardTitle">{coords ? 'Konum seçildi' : 'Konum seçilmedi'}</AppText>
+            <AppText variant="caption" color={colors.textMuted}>
+              {coords
+                ? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)} · iğneyi taşımak için haritaya dokunun`
+                : 'Konum eklemezseniz müşteriler sizi haritada göremez.'}
+            </AppText>
+          </View>
+        </View>
+        <Button size="sm" variant="secondary" icon={LocateFixed} title="Mevcut konumum" loading={locating === 'gps'} onPress={useCurrentLocation} />
+        {Platform.OS !== 'web' ? (
+          <Button size="sm" variant="secondary" icon={Search} title="Adresten bul" loading={locating === 'address'} onPress={findFromAddress} />
+        ) : null}
+        {coords ? <Button size="sm" variant="danger" icon={Trash2} title="Konumu kaldır" onPress={() => setCoords(null)} /> : null}
+      </FormScreen>
+    );
 
   return (
-    <Screen edges={[]} footer={<Button title="Kaydet" icon="checkmark" onPress={save} loading={saving} />}>
-      {error ? <ErrorBanner message={error} /> : null}
-      {field('name', 'İşletme adı', { icon: 'storefront-outline' })}
-      <View style={{ marginBottom: Spacing.md }}>
-        <FieldLabel>Sektör</FieldLabel>
-        <ChipScroller>
+    <FormScreen title="İşletme bilgileri" submitTitle="Kaydet" onSubmit={save} saving={saving} loading={loading} ready={'name' in form} error={error}>
+      {field('name', 'İşletme adı', { icon: Store })}
+      <View style={styles.group}>
+        <AppText variant="label" color={colors.textSecondary}>
+          Sektör
+        </AppText>
+        <View style={styles.chips}>
           {sectors.map((s) => (
-            <Chip key={s.no} icon={sectorIcon(s.name)} label={s.name} selected={sectorId === s.no} onPress={() => setSectorId(s.no)} />
+            <Chip key={s.no} label={s.name} showCheck selected={sectorId === s.no} onPress={() => setSectorId(s.no)} />
           ))}
-        </ChipScroller>
+        </View>
       </View>
-      {field('authorisedName', 'Yetkili adı', { icon: 'person-outline' })}
+      {field('authorisedName', 'Yetkili adı', { icon: User })}
       <PhoneField
         country={country}
         value={form.phoneNumber ?? ''}
@@ -145,39 +169,23 @@ export default function BusinessEditScreen() {
           setForm((f) => ({ ...f, phoneNumber: digits }));
         }}
       />
-
-      <SectionHeader title="Adres" />
-      {field('address', 'Adres', { multiline: true })}
-      {field('city', 'Şehir')}
-      {field('region', 'İlçe')}
-      {field('notes', 'Müşterilere not', { multiline: true, placeholder: 'örn. Otopark mevcuttur' })}
-
-      <SectionHeader title="Haritadaki konum" />
-      <Card style={{ padding: 0, overflow: 'hidden', marginBottom: Spacing.lg }}>
-        <View style={{ height: 240 }}>
-          <AppMap center={mapCenter} radiusKm={coords ? 0.8 : 8} pin={coords} onPick={setCoords} />
-        </View>
-        <View style={{ padding: Spacing.lg, gap: Spacing.md }}>
-          <Row style={{ alignItems: 'flex-start' }}>
-            <Ionicons name={coords ? 'checkmark-circle' : 'alert-circle-outline'} size={18} color={coords ? c.success : c.warning} />
-            <View style={{ flex: 1 }}>
-              <AppText style={{ fontWeight: '600' }}>{coords ? 'Konum seçildi' : 'Konum seçilmedi'}</AppText>
-              <AppText variant="caption">
-                {coords
-                  ? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)} · iğneyi taşımak için haritaya dokunun`
-                  : 'Müşterilerin sizi haritada görebilmesi için haritaya dokunun ya da aşağıdaki seçenekleri kullanın.'}
-              </AppText>
-            </View>
-          </Row>
-          <Row style={{ flexWrap: 'wrap' }}>
-            <Button size="sm" variant="secondary" icon="locate" title="Mevcut konumum" loading={locating === 'gps'} onPress={useCurrentLocation} />
-            {Platform.OS !== 'web' ? (
-              <Button size="sm" variant="secondary" icon="search" title="Adresten bul" loading={locating === 'address'} onPress={findFromAddress} />
-            ) : null}
-            {coords ? <Button size="sm" variant="danger" icon="trash-outline" title="Kaldır" onPress={() => setCoords(null)} /> : null}
-          </Row>
-        </View>
-      </Card>
-    </Screen>
+      <View style={styles.address}>
+        <Section title="Adres">
+          {field('address', 'Açık adres', { multiline: true })}
+          {field('region', 'İlçe')}
+          {field('city', 'Şehir')}
+          {field('notes', 'Müşterilere not', { multiline: true, placeholder: 'örn. Otopark mevcuttur' })}
+        </Section>
+      </View>
+    </FormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  group: { gap: spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  address: { marginTop: spacing.xs },
+  map: { height: 320, padding: 0, overflow: 'hidden' },
+  status: { flexDirection: 'row', gap: spacing.sm },
+});

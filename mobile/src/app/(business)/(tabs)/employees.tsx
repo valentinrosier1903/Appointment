@@ -1,54 +1,138 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { CalendarOff, Check, ChevronRight, Plus, UserPlus, X } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { api } from '@/api';
-import { AppText, Avatar, Button, Card, EmptyState, ErrorBanner, Hero, HeroButton, LoadingView, Row, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { api, type BusinessService, type Employee } from '@/api';
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  DashedButton,
+  EmptyState,
+  ErrorBanner,
+  Icon,
+  InfoNote,
+  LoadingView,
+  Screen,
+  ScreenHeader,
+  Tag,
+} from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
-import { useTheme } from '@/hooks/use-theme';
+import { radius, spacing, useTheme } from '@/theme';
+import { formatDateMedium, formatTime } from '@/utils/format';
+
+const addEmployee = () => router.push('/employee-form');
 
 export default function EmployeesScreen() {
-  const c = useTheme();
   const employees = useApi(() => api.myBusiness.employees());
   const services = useApi(() => api.myBusiness.services());
-  const serviceName = (id: number) => services.data?.find((s) => s.no === id)?.name;
 
   return (
-    <Screen
-      refreshing={employees.refreshing}
-      onRefresh={employees.refresh}
-      hero={<Hero title="Ekip" subtitle="Çalışanlarınız ve verdikleri hizmetler" right={<HeroButton icon="person-add" label="Çalışan ekle" onPress={() => router.push('/employee-form')} />} />}>
-      <AppText variant="caption" style={{ marginBottom: Spacing.lg }}>
-        Çalışan eklediğinizde aynı saate birden fazla randevu alabilirsiniz. Çalışanı olmayan işletmeler aynı anda tek randevu alır.
-      </AppText>
+    <Screen refreshing={employees.refreshing} onRefresh={employees.refresh}>
+      <ScreenHeader
+        title="Ekip"
+        subtitle={employees.data && services.data ? `${employees.data.length} çalışan · ${services.data.length} hizmet` : 'Çalışanlarınız ve verdikleri hizmetler'}
+        right={<Button size="sm" icon={Plus} title="Çalışan" onPress={addEmployee} />}
+      />
+      <View style={styles.content}>
+        <InfoNote>Her çalışan aynı saatte ayrı randevu alabilir. Çalışanı olmayan işletme aynı anda tek randevu alır.</InfoNote>
 
-      {employees.error ? <ErrorBanner message={employees.error} onRetry={employees.refresh} /> : null}
-      {employees.loading ? (
-        <LoadingView />
-      ) : !employees.data?.length ? (
-        <EmptyState
-          icon="people-outline"
-          title="Henüz çalışan yok"
-          action={<Button title="Çalışan ekle" icon="person-add-outline" onPress={() => router.push('/employee-form')} />}
-        />
-      ) : (
-        employees.data.map((e) => (
-          <Card key={e.no} style={{ marginBottom: Spacing.sm }} onPress={() => router.push({ pathname: '/employee-form', params: { id: e.no } })}>
-            <Row gap={Spacing.md}>
-              <Avatar name={e.fullName} />
-              <View style={{ flex: 1 }}>
-                <AppText style={{ fontWeight: '700' }}>{e.fullName}</AppText>
-                <AppText variant="caption" numberOfLines={1}>
-                  {e.serviceIds.length === 0 ? 'Tüm hizmetler' : e.serviceIds.map(serviceName).filter(Boolean).join(', ')}
-                </AppText>
-                {e.mobileNo ? <AppText variant="caption">{e.mobileNo}</AppText> : null}
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
-            </Row>
-          </Card>
-        ))
-      )}
+        {employees.error ? <ErrorBanner message={employees.error} onRetry={employees.refresh} /> : null}
+        {employees.loading ? (
+          <LoadingView />
+        ) : !employees.data?.length ? (
+          employees.error ? null : <EmptyState message="Henüz çalışan yok" actionLabel="Çalışan ekle" onAction={addEmployee} />
+        ) : (
+          <>
+            {employees.data.map((e) => (
+              <EmployeeCard key={e.no} employee={e} services={services.data ?? []} />
+            ))}
+            <DashedButton icon={UserPlus} title="Yeni çalışan ekle" onPress={addEmployee} />
+          </>
+        )}
+      </View>
     </Screen>
   );
 }
+
+function EmployeeCard({ employee: e, services }: { employee: Employee; services: BusinessService[] }) {
+  const { colors } = useTheme();
+  // Yüklenemezse izin satırı gösterilmez.
+  const timeOffs = useApi(() => api.myBusiness.timeOffs(e.no), [e.no]);
+  const off = [...(timeOffs.data ?? [])].sort((a, b) => (a.date + a.startHour).localeCompare(b.date + b.startHour))[0];
+  const names = e.serviceIds.map((id) => services.find((s) => s.no === id)?.name).filter((n) => n !== undefined);
+
+  return (
+    <Card accessibilityLabel={`${e.fullName}, yüzde ${e.commissionRate.toLocaleString('tr-TR')} komisyon, düzenle`} onPress={() => router.push({ pathname: '/employee-form', params: { id: e.no } })} style={styles.card}>
+      <View style={styles.row}>
+        <Avatar name={e.fullName} size={52} />
+        <View style={styles.fill}>
+          <AppText variant="section">{e.fullName}</AppText>
+          {e.mobileNo ? (
+            <AppText variant="caption" color={colors.textMuted}>
+              {e.mobileNo}
+            </AppText>
+          ) : null}
+        </View>
+        <Tag tone="neutral" label={`%${e.commissionRate.toLocaleString('tr-TR')}`} />
+      </View>
+
+      <View style={styles.tags}>{e.serviceIds.length === 0 ? <Tag label="Tüm hizmetler" /> : names.map((name, i) => <Tag key={i} label={name} />)}</View>
+
+      <View style={styles.permissions}>
+        <AppText variant="label" color={colors.textSecondary}>
+          Yetkiler
+        </AppText>
+        <Permission label="Tüm randevuları görebilir" granted={e.permission.appointmentsSee} />
+        <Permission label="Müşteri ekleyebilir" granted={e.permission.addedCustomer} />
+        <Permission label="Kazanç ve kasayı görebilir" granted={e.permission.gainSee} />
+      </View>
+
+      {off ? (
+        <View style={styles.row}>
+          <View style={[styles.offIcon, { backgroundColor: colors.warningBg }]}>
+            <Icon icon={CalendarOff} color={colors.warningText} />
+          </View>
+          <View style={styles.fill}>
+            <AppText variant="cardTitle">{`${formatDateMedium(off.date)} · ${formatTime(off.startHour)}–${formatTime(off.endHour)}`}</AppText>
+            <AppText variant="caption" color={colors.textMuted}>
+              {off.note ? `İzinli · ${off.note}` : 'İzinli'}
+            </AppText>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[styles.edit, { borderTopColor: colors.divider }]}>
+        <AppText variant="buttonSm" color={colors.accent}>
+          Düzenle
+        </AppText>
+        <Icon icon={ChevronRight} size={16} color={colors.accent} />
+      </View>
+    </Card>
+  );
+}
+
+function Permission({ label, granted }: { label: string; granted: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.permission}>
+      <Icon icon={granted ? Check : X} size={16} strokeWidth={2.4} color={granted ? colors.accent : colors.textMuted} />
+      <AppText variant="caption" color={granted ? colors.text : colors.textMuted}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { gap: spacing.md },
+  card: { gap: 14, paddingBottom: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  permissions: { gap: 6 },
+  permission: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  offIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  edit: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, borderTopWidth: 1, marginHorizontal: -spacing.md },
+});

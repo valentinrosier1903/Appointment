@@ -1,40 +1,15 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { api, type WorkHour } from '@/api';
-import { AppText, Button, Card, ErrorBanner, LoadingView, Row, Screen } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { TimeRange } from '@/components/time-stepper';
+import { FormScreen, InfoNote, ListGroup, SwitchRow } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
-import { useTheme } from '@/hooks/use-theme';
-import { dayName, formatTime } from '@/utils/format';
-
-const STEP = 30; // dakika
-
-function shift(time: string, minutes: number): string {
-  const [h, m] = time.split(':').map(Number);
-  const total = Math.min(Math.max(h * 60 + m + minutes, 0), 23 * 60 + 30);
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}:00`;
-}
-
-function TimeStepper({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const c = useTheme();
-  const btn = (label: string, delta: number) => (
-    <Pressable onPress={() => onChange(shift(value, delta))} hitSlop={6} style={{ paddingHorizontal: 10, paddingVertical: 6 }}>
-      <Text style={{ color: c.primary, fontSize: 18, fontWeight: '700' }}>{label}</Text>
-    </Pressable>
-  );
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: c.border, borderRadius: Radius.sm }}>
-      {btn('−', -STEP)}
-      <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 46, textAlign: 'center' }}>{formatTime(value)}</Text>
-      {btn('+', STEP)}
-    </View>
-  );
-}
+import { spacing } from '@/theme';
+import { dayName } from '@/utils/format';
 
 export default function WorkHoursScreen() {
-  const c = useTheme();
   const [hours, setHours] = useState<WorkHour[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -61,32 +36,25 @@ export default function WorkHoursScreen() {
     }
   }
 
-  if (!hours) return error ? <Screen edges={[]}><ErrorBanner message={error} /></Screen> : <LoadingView />;
-
   return (
-    <Screen edges={[]} footer={<Button title="Kaydet" onPress={save} loading={saving} />}>
-      {error ? <ErrorBanner message={error} /> : null}
-      <AppText variant="caption" style={{ marginBottom: Spacing.md }}>
-        Müşteriler yalnızca açık olduğunuz saatler içinde randevu alabilir.
-      </AppText>
-      {hours.map((h, i) => (
-        <Card key={h.dayOfWeek} style={{ marginBottom: Spacing.sm, paddingVertical: Spacing.md }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <AppText style={{ fontWeight: '700' }}>{dayName(h.dayOfWeek)}</AppText>
-            <Row gap={Spacing.sm}>
-              <AppText variant="caption">{h.isActive ? 'Açık' : 'Kapalı'}</AppText>
-              <Switch value={h.isActive} onValueChange={(v) => update(i, { isActive: v })} trackColor={{ true: c.primary, false: c.border }} />
-            </Row>
-          </Row>
-          {h.isActive ? (
-            <Row gap={Spacing.sm} style={{ marginTop: Spacing.sm }}>
-              <TimeStepper value={h.startHour} onChange={(v) => update(i, { startHour: v })} />
-              <AppText variant="caption">–</AppText>
-              <TimeStepper value={h.endHour} onChange={(v) => update(i, { endHour: v })} />
-            </Row>
-          ) : null}
-        </Card>
-      ))}
-    </Screen>
+    <FormScreen title="Çalışma saatleri" submitTitle="Kaydet" onSubmit={save} saving={saving} loading={!hours && !error} ready={!!hours} error={error}>
+      <InfoNote>Müşteriler yalnızca açık olduğunuz saatler içinde randevu alabilir.</InfoNote>
+      <ListGroup>
+        {hours?.map((h, i) => (
+          <View key={h.dayOfWeek}>
+            <SwitchRow title={dayName(h.dayOfWeek)} subtitle={h.isActive ? 'Açık' : 'Kapalı'} value={h.isActive} onChange={(v) => update(i, { isActive: v })} />
+            {h.isActive ? (
+              <View style={styles.hours}>
+                <TimeRange labels={['Açılış', 'Kapanış']} start={h.startHour} end={h.endHour} onStart={(v) => update(i, { startHour: v })} onEnd={(v) => update(i, { endHour: v })} />
+              </View>
+            ) : null}
+          </View>
+        ))}
+      </ListGroup>
+    </FormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  hours: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+});

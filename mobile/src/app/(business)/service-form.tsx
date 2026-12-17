@@ -1,14 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { api } from '@/api';
-import { Button, Chip, confirm, ErrorBanner, LoadingView, notify, Row, Screen, SectionHeader, TextField } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { AppText, Button, Chip, confirm, FormScreen, notify, TextField } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
+import { spacing, useTheme } from '@/theme';
 
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 
 export default function ServiceFormScreen() {
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const serviceId = id ? Number(id) : undefined;
   const [form, setForm] = useState({ name: '', description: '', price: '', duration: '30', order: '0' });
@@ -61,26 +64,35 @@ export default function ServiceFormScreen() {
     }
   }
 
-  if (loading) return <LoadingView />;
-
   return (
-    <Screen edges={[]}>
-      {error ? <ErrorBanner message={error} /> : null}
+    <FormScreen
+      title={serviceId ? 'Hizmeti düzenle' : 'Yeni hizmet'}
+      submitTitle={serviceId ? 'Kaydet' : 'Hizmeti ekle'}
+      onSubmit={save}
+      saving={saving}
+      loading={loading}
+      error={error}>
       <TextField label="Hizmet adı" value={form.name} onChangeText={set('name')} placeholder="örn. Saç kesimi" />
-      <TextField label="Açıklama" value={form.description} onChangeText={set('description')} multiline placeholder="İsteğe bağlı" />
       <TextField label="Fiyat (₺)" value={form.price} onChangeText={set('price')} keyboardType="decimal-pad" placeholder="0" />
-
-      <SectionHeader title="Süre (dakika)" />
-      <Row style={{ flexWrap: 'wrap', marginBottom: Spacing.md }}>
-        {DURATIONS.map((d) => (
-          <Chip key={d} label={`${d} dk`} selected={form.duration === String(d)} onPress={() => set('duration')(String(d))} />
-        ))}
-      </Row>
-      <TextField label="Özel süre" value={form.duration} onChangeText={set('duration')} keyboardType="number-pad" />
-      <TextField label="Sıra (listede görünme sırası)" value={form.order} onChangeText={set('order')} keyboardType="number-pad" />
-
-      <Button title={serviceId ? 'Kaydet' : 'Hizmeti ekle'} onPress={save} loading={saving} />
-      {serviceId ? <Button title="Hizmeti sil" variant="danger" icon="trash-outline" onPress={remove} style={{ marginTop: Spacing.md }} /> : null}
-    </Screen>
+      <View style={styles.group}>
+        <AppText variant="label" color={colors.textSecondary}>
+          Süre
+        </AppText>
+        <View style={styles.chips}>
+          {DURATIONS.map((d) => (
+            <Chip key={d} label={`${d} dk`} showCheck selected={form.duration === String(d)} onPress={() => set('duration')(String(d))} />
+          ))}
+        </View>
+      </View>
+      <TextField label="Özel süre (dakika)" value={form.duration} onChangeText={set('duration')} keyboardType="number-pad" />
+      <TextField label="Açıklama" value={form.description} onChangeText={set('description')} multiline placeholder="İsteğe bağlı" />
+      <TextField label="Listedeki sırası" value={form.order} onChangeText={set('order')} keyboardType="number-pad" />
+      {serviceId ? <Button title="Hizmeti sil" variant="danger" icon={Trash2} onPress={remove} /> : null}
+    </FormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  group: { gap: spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+});

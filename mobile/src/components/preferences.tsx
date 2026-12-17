@@ -1,34 +1,35 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ArrowLeftRight, Moon, Smartphone, Sun } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
-import { Spacing } from '@/constants/theme';
 import { errorMessage } from '@/hooks/use-api';
-import { useAppTheme, type ThemePreference } from '@/theme/theme-context';
-import { AppText, Button, Card, confirm, notify, Row, SectionHeader, Segmented } from './ui';
+import { useTheme, type ThemePreference } from '@/theme';
+import { AppText, confirm, IconButton, ListGroup, ListRow, notify, Section, Segmented } from './ui';
 
 /** Görünüm: Sistem / Açık / Koyu. Seçim cihazda saklanır. */
 export function ThemeSection() {
-  const { preference, setPreference, scheme } = useAppTheme();
+  const { colors, preference, setPreference, scheme, isModeDefault } = useTheme();
+  const name = scheme === 'dark' ? 'koyu' : 'açık';
   return (
-    <View>
-      <SectionHeader title="Görünüm" />
-      <Card>
-        <Segmented<ThemePreference>
-          value={preference}
-          onChange={setPreference}
-          options={[
-            { value: 'system', label: 'Sistem', icon: 'phone-portrait-outline' },
-            { value: 'light', label: 'Açık', icon: 'sunny-outline' },
-            { value: 'dark', label: 'Koyu', icon: 'moon-outline' },
-          ]}
-        />
-        <AppText variant="caption" style={{ marginTop: Spacing.sm }}>
-          {preference === 'system' ? `Cihaz ayarını izliyor (şu an ${scheme === 'dark' ? 'koyu' : 'açık'}).` : `${preference === 'dark' ? 'Koyu' : 'Açık'} tema her zaman kullanılır.`}
-        </AppText>
-      </Card>
-    </View>
+    <Section title="Görünüm">
+      <Segmented<ThemePreference>
+        value={isModeDefault ? scheme : preference}
+        onChange={setPreference}
+        options={[
+          { value: 'system', label: 'Sistem', icon: Smartphone },
+          { value: 'light', label: 'Açık', icon: Sun },
+          { value: 'dark', label: 'Koyu', icon: Moon },
+        ]}
+      />
+      <AppText variant="caption" color={colors.textMuted}>
+        {isModeDefault
+          ? `Varsayılan ${name} tema kullanılıyor. Cihaz ayarını izlemek için Sistem seçeneğine dokunun.`
+          : preference === 'system'
+            ? `Cihaz ayarını izliyor (şu an ${name}).`
+            : `${preference === 'dark' ? 'Koyu' : 'Açık'} tema her zaman kullanılır.`}
+      </AppText>
+    </Section>
   );
 }
 
@@ -62,48 +63,26 @@ export function useRoleSwitch() {
   return { available, toCustomer, loading, run };
 }
 
-/** Başlıktaki (Hero) hızlı geçiş düğmesi. */
-export function RoleSwitchHeroButton() {
+/** Ekran başlığındaki ikonlu hızlı geçiş. */
+export function RoleSwitchButton() {
   const { available, toCustomer, loading, run } = useRoleSwitch();
   if (!available) return null;
-  return (
-    <Pressable
-      onPress={run}
-      disabled={loading}
-      accessibilityRole="button"
-      accessibilityLabel={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'}
-      style={({ pressed }) => [styles.heroSwitch, (pressed || loading) && { opacity: 0.6 }]}>
-      <Ionicons name="swap-horizontal" size={16} color="#FFFFFF" />
-      <Text style={styles.heroSwitchText}>{toCustomer ? 'Müşteri modu' : 'İşletme modu'}</Text>
-    </Pressable>
-  );
+  return <IconButton icon={ArrowLeftRight} label={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'} onPress={run} disabled={loading} />;
 }
 
 export function RoleSwitchSection() {
+  const { colors } = useTheme();
   const { available, toCustomer, loading, run } = useRoleSwitch();
   if (!available) return null;
-
   return (
-    <View>
-      <SectionHeader title="Hesap modu" />
-      <Card>
-        <Row gap={Spacing.md} style={{ alignItems: 'flex-start', marginBottom: Spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <AppText style={{ fontWeight: '700' }}>{toCustomer ? 'Müşteri olarak randevu alın' : 'İşletmenizi yönetin'}</AppText>
-            <AppText variant="caption" style={{ marginTop: 2 }}>
-              {toCustomer
-                ? 'Aynı hesapla müşteri moduna geçip başka işletmelerden randevu alabilir, favorilerinizi kaydedebilirsiniz.'
-                : 'Şu an müşteri modundasınız. İşletme paneline dönüp randevularınızı yönetebilirsiniz.'}
-            </AppText>
-          </View>
-        </Row>
-        <Button icon="swap-horizontal" title={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'} onPress={run} loading={loading} />
-      </Card>
-    </View>
+    <ListGroup>
+      <ListRow
+        icon={ArrowLeftRight}
+        title={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'}
+        subtitle={toCustomer ? 'Aynı hesapla başka işletmelerden randevu alın' : 'Randevularınızı ve ekibinizi yönetin'}
+        onPress={loading ? undefined : run}
+        right={loading ? <ActivityIndicator color={colors.accent} /> : undefined}
+      />
+    </ListGroup>
   );
 }
-
-const styles = StyleSheet.create({
-  heroSwitch: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
-  heroSwitchText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-});

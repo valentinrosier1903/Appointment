@@ -1,50 +1,61 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
-import { AppThemeProvider, useAppTheme } from '@/theme/theme-context';
+import { ThemeProvider, useTheme } from '@/theme';
+import { useAppFonts } from '@/theme/use-app-fonts';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { isLoading } = useAuth();
+  const { isReady: themeReady } = useTheme();
+  const fontsReady = useAppFonts();
+  const ready = !isLoading && themeReady && fontsReady;
 
   useEffect(() => {
-    if (!isLoading) SplashScreen.hideAsync();
-  }, [isLoading]);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (isLoading) return null;
+  if (!ready) return null;
   return <Stack screenOptions={{ headerShown: false }} />;
 }
 
 function ThemedApp() {
-  const { scheme, colors: palette } = useAppTheme();
+  const { user } = useAuth();
+  return (
+    <ThemeProvider mode={user?.role === 'Business' ? 'business' : 'customer'}>
+      <ThemedNavigation />
+    </ThemeProvider>
+  );
+}
+
+function ThemedNavigation() {
+  const { scheme, colors } = useTheme();
   const dark = scheme === 'dark';
   const base = dark ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
-    colors: { ...base.colors, primary: palette.primary, background: palette.background, card: palette.card, text: palette.text, border: palette.border },
+    colors: { ...base.colors, primary: colors.accent, background: colors.bg, card: colors.surface, text: colors.text, border: colors.border },
   };
 
   return (
-    <ThemeProvider value={theme}>
-      <AuthProvider>
-        <StatusBar style={dark ? 'light' : 'dark'} />
-        <RootNavigator />
-      </AuthProvider>
-    </ThemeProvider>
+    <NavigationThemeProvider value={theme}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <RootNavigator />
+    </NavigationThemeProvider>
   );
 }
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppThemeProvider>
+      <AuthProvider>
         <ThemedApp />
-      </AppThemeProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

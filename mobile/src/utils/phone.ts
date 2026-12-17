@@ -54,9 +54,6 @@ export function applyMask(digits: string, mask: string): string {
   return out;
 }
 
-/** Şablonun boş hâli: "(___) ___ __ __" */
-export const maskPlaceholder = (mask: string) => mask.replace(/#/g, '_');
-
 export const isCompletePhone = (digits: string, country: Country) => digits.length === maskLength(country.mask);
 
 /** Gösterim: "+90 (532) 123 45 67" */

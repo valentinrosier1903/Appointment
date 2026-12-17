@@ -1,25 +1,24 @@
-import { Ionicons } from '@expo/vector-icons';
 import * as Facebook from 'expo-auth-session/providers/facebook';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { api, type ExternalProvider, type ExternalProviderInfo, type Role } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { getGoogleIdToken, type SocialTokenResult } from '@/auth/google-sign-in';
-import { Radius, Spacing } from '@/constants/theme';
+import { FacebookLogo, GoogleLogo } from '@/components/brand-logos';
+import { AppText, notify } from '@/components/ui';
 import { FACEBOOK_APP_ID } from '@/constants/social';
 import { errorMessage } from '@/hooks/use-api';
-import { useAppTheme } from '@/theme/theme-context';
-import { AppText, notify } from './ui';
+import { radius, size, spacing, useTheme } from '@/theme';
 
 // Web'de giriş penceresi (popup) kapanırken sonucu ana pencereye iletir.
 WebBrowser.maybeCompleteAuthSession();
 
-const PROVIDERS: { id: ExternalProvider; icon: 'logo-google' | 'logo-facebook' }[] = [
-  { id: 'Google', icon: 'logo-google' },
-  { id: 'Facebook', icon: 'logo-facebook' },
+const PROVIDERS: { id: ExternalProvider; Logo: typeof GoogleLogo }[] = [
+  { id: 'Google', Logo: GoogleLogo },
+  { id: 'Facebook', Logo: FacebookLogo },
 ];
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -30,7 +29,7 @@ const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreCl
  * → API token'ı doğrular ve kendi oturum token'ını döner. `role` hangi hesap türüyle girileceğini belirler.
  */
 export function SocialButtons({ role, verb = 'giriş yap' }: { role: Role; verb?: string }) {
-  const { colors: c, scheme } = useAppTheme();
+  const { colors } = useTheme();
   const { externalLogin } = useAuth();
   const [providers, setProviders] = useState<ExternalProviderInfo[] | null>(null);
   const [busy, setBusy] = useState<ExternalProvider | null>(null);
@@ -71,44 +70,42 @@ export function SocialButtons({ role, verb = 'giriş yap' }: { role: Role; verb?
     }
   }
 
-  const brand = {
-    Google: { bg: scheme === 'dark' ? c.elevated : '#FFFFFF', fg: c.text, border: c.border, icon: '#EA4335' },
-    Facebook: { bg: '#1877F2', fg: '#FFFFFF', border: '#1877F2', icon: '#FFFFFF' },
-  } as const;
-
   return (
-    <View>
+    <View style={styles.container}>
       <View style={styles.divider}>
-        <View style={[styles.line, { backgroundColor: c.border }]} />
-        <AppText variant="caption" color={c.textMuted} style={{ fontWeight: '600' }}>
-          veya şununla {verb}
+        <View style={[styles.line, { backgroundColor: colors.border }]} />
+        <AppText variant="caption" color={colors.textMuted}>
+          veya
         </AppText>
-        <View style={[styles.line, { backgroundColor: c.border }]} />
+        <View style={[styles.line, { backgroundColor: colors.border }]} />
       </View>
       <View style={styles.row}>
-        {PROVIDERS.map((p) => {
-          const b = brand[p.id];
-          return (
-            <Pressable
-              key={p.id}
-              onPress={() => press(p.id)}
-              disabled={!!busy}
-              accessibilityRole="button"
-              accessibilityLabel={`${p.id} ile ${verb}`}
-              style={({ pressed }) => [styles.button, { backgroundColor: b.bg, borderColor: b.border }, (pressed || (busy && busy !== p.id)) && { opacity: 0.6 }]}>
-              {busy === p.id ? <ActivityIndicator color={b.fg} /> : <Ionicons name={p.icon} size={19} color={b.icon} />}
-              <Text style={{ color: b.fg, fontWeight: '700', fontSize: 15 }}>{p.id}</Text>
-            </Pressable>
-          );
-        })}
+        {PROVIDERS.map(({ id, Logo }) => (
+          <Pressable
+            key={id}
+            onPress={() => press(id)}
+            disabled={!!busy}
+            accessibilityRole="button"
+            accessibilityLabel={`${id} ile ${verb}`}
+            accessibilityState={{ disabled: !!busy, busy: busy === id }}
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+              (pressed || (busy && busy !== id)) && { opacity: 0.6 },
+            ]}>
+            {busy === id ? <ActivityIndicator color={colors.text} /> : <Logo />}
+            <AppText variant="cardTitle">{id}</AppText>
+          </Pressable>
+        ))}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  divider: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginVertical: Spacing.lg },
-  line: { flex: 1, height: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', gap: Spacing.md },
-  button: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: Radius.md, borderWidth: 1 },
+  container: { gap: spacing.md },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  line: { flex: 1, height: 1 },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  button: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: size.button, borderRadius: radius.input, borderWidth: 1 },
 });

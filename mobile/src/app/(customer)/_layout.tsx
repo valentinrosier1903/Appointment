@@ -7,11 +7,12 @@ export default function CustomerLayout() {
   if (!user) return <Redirect href="/login" />;
   if (user.role !== 'Customer') return <Redirect href="/(business)/(tabs)" />;
 
+  // Başlıkları ekranlar ScreenHeader ile kendileri çizer.
   return (
-    <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="business/[id]" options={{ title: '' }} />
-      <Stack.Screen name="book" options={{ title: 'Randevu al' }} />
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="business/[id]" />
+      <Stack.Screen name="book" />
     </Stack>
   );
 }

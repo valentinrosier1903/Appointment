@@ -7,14 +7,17 @@ export default function BusinessLayout() {
   if (!user) return <Redirect href="/login" />;
   if (user.role !== 'Business') return <Redirect href="/(customer)/(tabs)" />;
 
+  // Başlıkları ekranlar ScreenHeader ile kendileri çizer.
   return (
-    <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="service-form" options={{ title: 'Hizmet', presentation: 'modal' }} />
-      <Stack.Screen name="employee-form" options={{ title: 'Çalışan', presentation: 'modal' }} />
-      <Stack.Screen name="work-hours" options={{ title: 'Çalışma saatleri' }} />
-      <Stack.Screen name="business-edit" options={{ title: 'İşletme bilgileri' }} />
-      <Stack.Screen name="customers" options={{ title: 'Müşteriler' }} />
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="service-form" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="employee-form" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="work-hours" />
+      <Stack.Screen name="business-edit" />
+      <Stack.Screen name="customers" />
+      <Stack.Screen name="notifications" />
+      <Stack.Screen name="expense-form" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

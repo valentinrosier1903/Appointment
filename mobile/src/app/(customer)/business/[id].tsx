@@ -1,199 +1,223 @@
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ChevronDown, ChevronUp, Clock, Heart, Info, MapPin, Navigation, Phone, Share2 } from 'lucide-react-native';
+import { useState } from 'react';
+import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
-import { api } from '@/api';
-import { AppMap } from '@/components/app-map';
-import { FavoriteButton, toggleFavorite } from '@/components/business-card';
-import { AppText, Avatar, Button, Card, EmptyState, ErrorBanner, LoadingView, Row, Screen, SectionHeader, type IconName } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { api, type WorkHour } from '@/api';
+import { toggleFavorite } from '@/components/business-card';
+import {
+  AppText,
+  Avatar,
+  BottomActionBar,
+  Button,
+  EmptyState,
+  ErrorBanner,
+  Icon,
+  ListGroup,
+  ListRow,
+  LoadingView,
+  notify,
+  Screen,
+  ScreenHeader,
+  Section,
+  ServiceRow,
+  type LucideIcon,
+} from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
-import { useTheme } from '@/hooks/use-theme';
+import { radius, spacing, useTheme } from '@/theme';
 import { dayName, formatDuration, formatPrice, formatTime } from '@/utils/format';
+import { addressOf, directionsTarget, goBack, openDirections } from '@/utils/links';
 import { formatPhone } from '@/utils/phone';
-import { sectorIcon } from '@/utils/sector';
+import { dayOfWeek, openStatus, summarizeHours, WEEK } from '@/utils/work-hours';
 
-function QuickAction({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
-  const c = useTheme();
+export default function BusinessDetailScreen() {
+  const { colors } = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const businessId = Number(id);
+  const { data: b, loading, error, refresh, refreshing, setData } = useApi(() => api.businesses.get(businessId), [businessId]);
+  const [serviceId, setServiceId] = useState<number | null>(null);
+
+  if (!b) {
+    return (
+      <Screen>
+        <ScreenHeader onBack={goBack} />
+        {loading ? <LoadingView /> : error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
+      </Screen>
+    );
+  }
+
+  const address = addressOf(b);
+  const phone = formatPhone(b.phoneCountryCode, b.phoneNumber);
+  const target = directionsTarget(b);
+  const status = openStatus(b.workHours);
+  const service = b.services.find((s) => s.no === serviceId);
+
+  const onFavorite = () => void toggleFavorite(b, (isFavorite) => setData((x) => (x ? { ...x, isFavorite } : x)));
+
+  async function share() {
+    try {
+      await Share.share({ message: [b!.name, address, phone].filter(Boolean).join('\n') });
+    } catch (e) {
+      // Web'de paylaşım penceresini kapatmak da hata olarak gelir.
+      if ((e as Error)?.name !== 'AbortError') notify('Paylaşılamadı', 'Bu cihazda paylaşım desteklenmiyor.');
+    }
+  }
+
+  return (
+    <Screen
+      contentStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={refresh}
+      footer={
+        <BottomActionBar summary={service ? `1 hizmet · ${formatDuration(service.duration)}` : 'Hizmet seçin'} price={service ? formatPrice(service.price) : undefined}>
+          <Button title="Saat seç" disabled={!service} onPress={() => service && router.push({ pathname: '/book', params: { businessId: b.no, serviceId: service.no } })} />
+        </BottomActionBar>
+      }>
+      <ScreenHeader
+        onBack={goBack}
+        actions={[
+          {
+            icon: Heart,
+            label: b.isFavorite ? 'Favorilerden çıkar' : 'Favorilere ekle',
+            filled: b.isFavorite,
+            color: b.isFavorite ? colors.favorite : undefined,
+            onPress: onFavorite,
+          },
+        ]}
+      />
+
+      <View style={styles.identity}>
+        <Avatar name={b.name} size={72} shape="square" tone="accent" />
+        <View style={styles.identityText}>
+          <AppText variant="titleSm" accessibilityRole="header">
+            {b.name}
+          </AppText>
+          <AppText variant="caption" color={colors.textMuted}>
+            {[b.sectorName, b.info.city].filter(Boolean).join(' · ')}
+          </AppText>
+          {status ? (
+            <View style={[styles.status, { backgroundColor: status.open ? colors.accentSoft : colors.neutralBg }]}>
+              <AppText variant="badge" color={status.open ? colors.accentSoftText : colors.neutralText}>
+                {status.label}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      <View style={styles.actions}>
+        <QuickAction icon={Phone} label="Ara" onPress={() => void Linking.openURL(`tel:${b.phoneCountryCode}${b.phoneNumber}`)} />
+        <QuickAction icon={Navigation} label="Yol tarifi" disabled={!target} onPress={() => target && void openDirections(target)} />
+        <QuickAction icon={Share2} label="Paylaş" onPress={() => void share()} />
+      </View>
+
+      <Section title="Hizmetler">
+        {b.services.length === 0 ? (
+          <EmptyState message="Bu işletme henüz hizmet eklemedi." />
+        ) : (
+          <ListGroup>
+            {b.services.map((s) => (
+              <ServiceRow
+                key={s.no}
+                name={s.name}
+                description={s.description}
+                duration={s.duration}
+                price={s.price}
+                selected={s.no === serviceId}
+                onPress={() => setServiceId((current) => (current === s.no ? null : s.no))}
+              />
+            ))}
+          </ListGroup>
+        )}
+      </Section>
+
+      {b.employees.length > 0 ? (
+        <Section title="Ekip">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.team} contentContainerStyle={styles.teamContent}>
+            {b.employees.map((e) => (
+              <View key={e.no} style={styles.member}>
+                <Avatar name={e.fullName} size={52} />
+                <AppText variant="smallStrong" numberOfLines={1}>
+                  {e.fullName}
+                </AppText>
+              </View>
+            ))}
+          </ScrollView>
+        </Section>
+      ) : null}
+
+      <Section title="Konum ve saatler">
+        <ListGroup>
+          <ListRow icon={MapPin} title={address || 'Adres bilgisi eklenmemiş'} />
+          <ListRow icon={Phone} title={phone} />
+          {b.workHours.length > 0 ? <HoursRow hours={b.workHours} /> : null}
+          {b.info.notes ? <ListRow icon={Info} title="İşletme notu" subtitle={b.info.notes} /> : null}
+        </ListGroup>
+      </Section>
+    </Screen>
+  );
+}
+
+function QuickAction({ icon, label, onPress, disabled }: { icon: LucideIcon; label: string; onPress: () => void; disabled?: boolean }) {
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.action, { backgroundColor: c.card, borderColor: c.border, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
-      <View style={[styles.actionIcon, { backgroundColor: c.primarySoft }]}>
-        <Ionicons name={icon} size={18} color={c.primary} />
-      </View>
-      <AppText variant="caption" color={c.text} style={{ fontWeight: '600', fontSize: 13 }}>
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.action, { backgroundColor: disabled ? colors.disabledBg : colors.surface, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
+      <Icon icon={icon} color={disabled ? colors.disabledText : colors.accent} />
+      <AppText variant="label" color={disabled ? colors.disabledText : colors.text}>
         {label}
       </AppText>
     </Pressable>
   );
 }
 
-export default function BusinessDetailScreen() {
-  const c = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const businessId = Number(id);
-  const { data: b, loading, error, refresh, refreshing, setData } = useApi(() => api.businesses.get(businessId), [businessId]);
-
-  if (loading) return <LoadingView />;
-  if (!b) return <Screen edges={[]}>{error ? <ErrorBanner message={error} onRetry={refresh} /> : null}</Screen>;
-
-  const address = [b.info.address, b.info.region, b.info.city].filter(Boolean).join(', ');
-  const phone = formatPhone(b.phoneCountryCode, b.phoneNumber);
-  const coords = b.info.latitude != null && b.info.longitude != null ? { latitude: b.info.latitude, longitude: b.info.longitude } : null;
-  const today = new Date().getDay();
-  const dayIndex = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 } as const;
-
-  const onFavorite = () => void toggleFavorite(b, (isFavorite) => setData((x) => (x ? { ...x, isFavorite } : x)));
-  const directions = () => {
-    if (!coords) return;
-    const q = `${coords.latitude},${coords.longitude}`;
-    const url = Platform.select({
-      ios: `http://maps.apple.com/?daddr=${q}`,
-      default: `https://www.google.com/maps/dir/?api=1&destination=${q}`,
-    });
-    void Linking.openURL(url);
-  };
-
+/** Kapalıyken özet, dokununca tüm günler. */
+function HoursRow({ hours }: { hours: WorkHour[] }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const today = dayOfWeek(new Date());
   return (
-    <Screen
-      edges={[]}
-      refreshing={refreshing}
-      onRefresh={refresh}
-      hero={
-        <LinearGradient colors={[c.heroFrom, c.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-          <View style={styles.bubble} />
-          <Row gap={Spacing.md} style={styles.heroInner}>
-            <View style={styles.avatarRing}>
-              <Avatar name={b.name} size={68} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name} numberOfLines={2}>
-                {b.name}
-              </Text>
-              <Row gap={5} style={{ marginTop: 4 }}>
-                <Ionicons name={sectorIcon(b.sectorName)} size={14} color="rgba(255,255,255,0.85)" />
-                <Text style={styles.meta} numberOfLines={1}>
-                  {[b.sectorName, b.info.city].filter(Boolean).join(' · ')}
-                </Text>
-              </Row>
-            </View>
-            <FavoriteButton light active={b.isFavorite} onPress={onFavorite} />
-          </Row>
-        </LinearGradient>
-      }>
-      <Stack.Screen options={{ title: '', headerStyle: { backgroundColor: c.heroFrom }, headerTintColor: '#FFFFFF', headerShadowVisible: false }} />
-
-      <Row gap={Spacing.sm} style={{ marginBottom: Spacing.sm }}>
-        <QuickAction icon="call-outline" label="Ara" onPress={() => Linking.openURL(`tel:${b.phoneCountryCode}${b.phoneNumber}`)} />
-        <QuickAction icon="navigate-outline" label="Yol tarifi" onPress={directions} disabled={!coords} />
-        <QuickAction icon={b.isFavorite ? 'heart' : 'heart-outline'} label={b.isFavorite ? 'Favoride' : 'Favorile'} onPress={onFavorite} />
-      </Row>
-
-      <SectionHeader title="Hizmetler" />
-      {b.services.length === 0 ? (
-        <EmptyState icon="cut-outline" title="Henüz hizmet yok" message="Bu işletme henüz hizmet eklemedi." />
-      ) : (
-        b.services.map((s) => (
-          <Card key={s.no} style={{ marginBottom: Spacing.sm }}>
-            <Row style={{ alignItems: 'center' }}>
-              <View style={{ flex: 1 }}>
-                <AppText style={{ fontWeight: '700' }}>{s.name}</AppText>
-                {s.description ? <AppText variant="caption">{s.description}</AppText> : null}
-                <Row gap={Spacing.md} style={{ marginTop: 6 }}>
-                  <Row gap={4}>
-                    <Ionicons name="time-outline" size={14} color={c.textSecondary} />
-                    <AppText variant="caption">{formatDuration(s.duration)}</AppText>
-                  </Row>
-                  <AppText color={c.primary} style={{ fontWeight: '800' }}>
-                    {formatPrice(s.price)}
-                  </AppText>
-                </Row>
-              </View>
-              <Button size="sm" title="Randevu al" onPress={() => router.push({ pathname: '/book', params: { businessId: b.no, serviceId: s.no } })} />
-            </Row>
-          </Card>
-        ))
-      )}
-
-      {b.employees.length > 0 ? (
-        <>
-          <SectionHeader title="Ekip" />
-          <Row gap={Spacing.lg} style={{ flexWrap: 'wrap' }}>
-            {b.employees.map((e) => (
-              <View key={e.no} style={{ alignItems: 'center', width: 72 }}>
-                <Avatar name={e.fullName} size={52} />
-                <AppText variant="caption" numberOfLines={1} style={{ marginTop: 4 }}>
-                  {e.fullName}
+    <View>
+      <ListRow
+        icon={Clock}
+        title={open ? 'Çalışma saatleri' : summarizeHours(hours)}
+        onPress={() => setOpen((o) => !o)}
+        right={<Icon icon={open ? ChevronUp : ChevronDown} color={colors.textMuted} />}
+      />
+      {open ? (
+        <View style={styles.days}>
+          {WEEK.map((day) => {
+            const w = hours.find((x) => x.dayOfWeek === day);
+            const variant = day === today ? 'cardTitle' : 'body';
+            return (
+              <View key={day} style={styles.day}>
+                <AppText variant={variant}>{day === today ? `${dayName(day)} · bugün` : dayName(day)}</AppText>
+                <AppText variant={variant} color={w?.isActive ? colors.text : colors.textMuted}>
+                  {w?.isActive ? `${formatTime(w.startHour)} – ${formatTime(w.endHour)}` : 'Kapalı'}
                 </AppText>
               </View>
-            ))}
-          </Row>
-        </>
-      ) : null}
-
-      <SectionHeader title="Konum ve iletişim" />
-      <Card style={{ padding: 0, overflow: 'hidden' }}>
-        {coords ? (
-          <Pressable onPress={directions} accessibilityLabel="Yol tarifi al">
-            <View style={{ height: 160 }} pointerEvents="none">
-              <AppMap center={coords} radiusKm={0.6} pin={coords} interactive={false} />
-            </View>
-          </Pressable>
-        ) : null}
-        <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
-          <Row style={{ alignItems: 'flex-start' }}>
-            <Ionicons name="location-outline" size={18} color={c.primary} />
-            <AppText style={{ flex: 1 }} color={address ? c.text : c.textSecondary}>
-              {address || 'Adres bilgisi eklenmemiş'}
-            </AppText>
-          </Row>
-          <Row>
-            <Ionicons name="call-outline" size={18} color={c.primary} />
-            <AppText style={{ flex: 1 }}>{phone}</AppText>
-          </Row>
-          {b.info.notes ? (
-            <Row style={{ alignItems: 'flex-start' }}>
-              <Ionicons name="information-circle-outline" size={18} color={c.primary} />
-              <AppText variant="caption" style={{ flex: 1 }}>
-                {b.info.notes}
-              </AppText>
-            </Row>
-          ) : null}
+            );
+          })}
         </View>
-      </Card>
-
-      <SectionHeader title="Çalışma saatleri" />
-      <Card style={{ marginBottom: Spacing.xl }}>
-        {b.workHours.map((w) => {
-          const isToday = dayIndex[w.dayOfWeek] === today;
-          return (
-            <Row key={w.dayOfWeek} style={{ justifyContent: 'space-between', paddingVertical: 5 }}>
-              <AppText style={{ fontWeight: isToday ? '800' : '400' }} color={isToday ? c.primary : c.text}>
-                {dayName(w.dayOfWeek)}
-                {isToday ? ' · bugün' : ''}
-              </AppText>
-              <AppText style={{ fontWeight: isToday ? '800' : '400' }} color={!w.isActive ? c.textSecondary : isToday ? c.primary : c.text}>
-                {w.isActive ? `${formatTime(w.startHour)} – ${formatTime(w.endHour)}` : 'Kapalı'}
-              </AppText>
-            </Row>
-          );
-        })}
-      </Card>
-    </Screen>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { borderBottomLeftRadius: Radius.xl, borderBottomRightRadius: Radius.xl, overflow: 'hidden' },
-  heroInner: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  bubble: { position: 'absolute', top: -70, right: -40, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.09)' },
-  avatarRing: { padding: 3, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.3)' },
-  name: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
-  meta: { color: 'rgba(255,255,255,0.85)', fontSize: 14, flex: 1 },
-  action: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: Spacing.md, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth },
-  actionIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  content: { gap: spacing.xl },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: -spacing.xl },
+  identityText: { flex: 1, gap: 2 },
+  status: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, marginTop: 6 },
+  actions: { flexDirection: 'row', gap: spacing.xs },
+  action: { flex: 1, minHeight: 68, borderWidth: 1, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  team: { flexGrow: 0, marginHorizontal: -spacing.lg },
+  teamContent: { gap: spacing.md, paddingHorizontal: spacing.lg },
+  member: { width: 72, alignItems: 'center', gap: 6 },
+  days: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm, gap: spacing.xxs },
+  day: { flexDirection: 'row', justifyContent: 'space-between' },
 });

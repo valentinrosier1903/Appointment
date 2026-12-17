@@ -42,6 +42,26 @@ export function formatDateShort(iso: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
 
+/** "2026-12-16" → "16 Ara Çarşamba" */
+export const formatDateMedium = (iso: string) => `${formatDateShort(iso)} ${DAYS_LONG[parseIsoDate(iso).getDay()]}`;
+
+/** "Bugün, 16 Aralık" / "Cuma, 18 Aralık" */
+export function formatDateTitle(iso: string): string {
+  const d = parseIsoDate(iso);
+  const relative = relativeDayLabel(iso);
+  const day = relative === formatDateLong(iso) ? DAYS_LONG[d.getDay()] : relative;
+  return `${day}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+export const monthName = (iso: string) => MONTHS[parseIsoDate(iso).getMonth()];
+
+/** UTC ISO zamanı yerel saatle "15 Ara 18:20" yapar. */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${time}`;
+}
+
 export function relativeDayLabel(iso: string): string {
   const t = today();
   if (iso === t) return 'Bugün';
@@ -54,7 +74,7 @@ export const dayShort = (d: Date) => DAYS_SHORT[d.getDay()];
 export const dayName = (day: DayOfWeek) => DAYS_LONG[DAY_INDEX[day]];
 
 export function formatPrice(value: number): string {
-  return `${value.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ₺`;
+  return `${value.toLocaleString('tr-TR', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })} ₺`;
 }
 
 export function formatDuration(minutes: number): string {
@@ -70,6 +90,10 @@ export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   Cancelled: 'İptal edildi',
   Completed: 'Tamamlandı',
 };
+
+/** Tarih ve saate göre, en yakın önce. */
+export const sortByStart = <T extends { appointmentDate: string; startHour: string }>(list: T[]): T[] =>
+  [...list].sort((a, b) => (a.appointmentDate + a.startHour).localeCompare(b.appointmentDate + b.startHour));
 
 export function isUpcoming(a: { appointmentDate: string; startHour: string; status: AppointmentStatus }) {
   if (a.status !== 'Pending' && a.status !== 'Approved') return false;

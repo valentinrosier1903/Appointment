@@ -1,25 +1,37 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { api, type Appointment } from '@/api';
-import { AppointmentCard } from '@/components/appointment-card';
-import { DateStrip } from '@/components/date-strip';
-import { RoleSwitchHeroButton } from '@/components/preferences';
-import { AppText, Button, Card, Hero, confirm, EmptyState, ErrorBanner, LoadingView, notify, Row, Screen, Segmented } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
-import { errorMessage, useApi } from '@/hooks/use-api';
 import { useAuth } from '@/auth/auth-context';
-import { useTheme } from '@/hooks/use-theme';
-import { formatPrice, relativeDayLabel, today } from '@/utils/format';
+import { NotificationBell } from '@/components/notification-bell';
+import { RoleSwitchButton } from '@/components/preferences';
+import {
+  AppText,
+  confirm,
+  EmptyState,
+  ErrorBanner,
+  LoadingView,
+  notify,
+  Screen,
+  Section,
+  Segmented,
+  StatTile,
+  TimelineGap,
+  TimelineItem,
+  WeekPicker,
+} from '@/components/ui';
+import { errorMessage, useApi } from '@/hooks/use-api';
+import { spacing, useTheme } from '@/theme';
+import { formatDateTitle, formatPrice, formatTime, isUpcoming, sortByStart, today } from '@/utils/format';
 
 type Action = 'approve' | 'cancel' | 'complete';
 
 export default function BusinessAppointmentsScreen() {
-  const c = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const [view, setView] = useState<'day' | 'pending'>('day');
   const [date, setDate] = useState(today());
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   const day = useApi(() => api.myBusiness.appointments({ from: date, to: date }), [date]);
   const pending = useApi(() => api.myBusiness.appointments({ from: today(), status: 'Pending' }));
@@ -30,7 +42,7 @@ export default function BusinessAppointmentsScreen() {
 
   async function act(a: Appointment, action: Action) {
     if (action === 'cancel' && !(await confirm('Randevuyu iptal et', `${a.customerName} adlı müşterinin randevusu iptal edilsin mi?`, 'İptal et', true))) return;
-    setBusy(`${a.no}-${action}`);
+    setBusyId(a.no);
     try {
       const fn = { approve: api.myBusiness.approve, cancel: api.myBusiness.cancel, complete: api.myBusiness.complete }[action];
       await fn(a.no);
@@ -38,74 +50,140 @@ export default function BusinessAppointmentsScreen() {
     } catch (e) {
       notify('İşlem başarısız', errorMessage(e));
     } finally {
-      setBusy(null);
+      setBusyId(null);
     }
   }
 
-  function actions(a: Appointment) {
-    const isBusy = (x: Action) => busy === `${a.no}-${x}`;
-    if (a.status === 'Pending')
-      return (
-        <>
-          <Button size="sm" variant="danger" title="Reddet" loading={isBusy('cancel')} onPress={() => act(a, 'cancel')} />
-          <Button size="sm" variant="success" icon="checkmark" title="Onayla" loading={isBusy('approve')} onPress={() => act(a, 'approve')} />
-        </>
-      );
-    if (a.status === 'Approved')
-      return (
-        <>
-          <Button size="sm" variant="danger" title="İptal" loading={isBusy('cancel')} onPress={() => act(a, 'cancel')} />
-          <Button size="sm" variant="secondary" icon="checkmark-done" title="Tamamlandı" loading={isBusy('complete')} onPress={() => act(a, 'complete')} />
-        </>
-      );
-    return undefined;
+  // Ret ayrı bir API işlemi değil; bekleyen randevu da iptal edilir.
+  function item(a: Appointment) {
+    const pendingOne = a.status === 'Pending';
+    const open = pendingOne || a.status === 'Approved';
+    const phone = a.customerMobileNo?.replace(/\s/g, '');
+    let accept;
+    if (pendingOne) accept = { title: 'Onayla', onPress: () => void act(a, 'approve') };
+    // Randevu saati gelmeden tamamlandı yapılamaz (API de reddeder).
+    else if (open && !isUpcoming(a)) accept = { title: 'Tamamla', onPress: () => void act(a, 'complete') };
+    return (
+      <TimelineItem
+        key={a.no}
+        start={formatTime(a.startHour)}
+        end={formatTime(a.endHour)}
+        title={`${a.customerName} · ${a.serviceName}`}
+        detail={[a.employeeName, formatPrice(a.price)].filter(Boolean).join(' · ')}
+        note={a.notes}
+        status={a.status}
+        busy={busyId === a.no}
+        onCall={open && phone ? () => void Linking.openURL(`tel:${phone}`) : undefined}
+        decline={open ? { title: pendingOne ? 'Reddet' : 'İptal et', onPress: () => void act(a, 'cancel') } : undefined}
+        accept={accept}
+      />
+    );
   }
 
-  const list = current.data ?? [];
+  const list = sortByStart(current.data ?? []);
+  const pendingDates = [...new Set(list.map((a) => a.appointmentDate))];
+  const waiting = active.filter((a) => a.status === 'Pending').length;
 
   return (
-    <Screen refreshing={current.refreshing} onRefresh={current.refresh} hero={<Hero eyebrow={user?.name} title="Randevular" right={<RoleSwitchHeroButton />} />}>
+    <Screen
+      contentStyle={styles.content}
+      refreshing={current.refreshing}
+      onRefresh={() => {
+        void day.refresh();
+        void pending.refresh();
+      }}>
+      <View style={styles.header}>
+        <View style={styles.fill}>
+          <AppText variant="segment" color={colors.textMuted} numberOfLines={1}>
+            {user?.name}
+          </AppText>
+          <AppText variant="dateTitle" accessibilityRole="header">
+            {formatDateTitle(date)}
+          </AppText>
+        </View>
+        <NotificationBell />
+        <RoleSwitchButton />
+      </View>
+
+      <View style={styles.stats}>
+        <StatTile label="Randevu" value={day.data ? String(active.length) : '–'} />
+        <StatTile label="Bekleyen" value={day.data ? String(waiting) : '–'} tone={waiting > 0 ? 'warning' : 'default'} />
+        <StatTile label="Tahmini ciro" value={day.data ? formatPrice(revenue) : '–'} tone="accent" />
+      </View>
+
+      <WeekPicker
+        tone="business"
+        value={date}
+        onChange={(iso) => {
+          setDate(iso);
+          setView('day');
+        }}
+        weeksBefore={1}
+        weeksAfter={5}
+      />
 
       <Segmented
         value={view}
         onChange={setView}
         options={[
           { value: 'day', label: 'Takvim' },
-          { value: 'pending', label: `Onay bekleyen${pending.data?.length ? ` (${pending.data.length})` : ''}` },
+          { value: 'pending', label: `Onay bekleyen${pending.data?.length ? ` · ${pending.data.length}` : ''}` },
         ]}
       />
-      <View style={{ height: Spacing.lg }} />
-
-      {view === 'day' ? (
-        <>
-          <DateStrip value={date} onChange={setDate} startOffset={-7} days={45} />
-          <Row style={{ marginVertical: Spacing.lg }} gap={Spacing.md}>
-            <Card style={{ flex: 1, padding: Spacing.md }}>
-              <AppText variant="caption">{relativeDayLabel(date)}</AppText>
-              <AppText variant="heading">{active.length} randevu</AppText>
-            </Card>
-            <Card style={{ flex: 1, padding: Spacing.md }}>
-              <AppText variant="caption">Tahmini ciro</AppText>
-              <AppText variant="heading" color={c.success}>
-                {formatPrice(revenue)}
-              </AppText>
-            </Card>
-          </Row>
-        </>
-      ) : null}
 
       {current.error ? <ErrorBanner message={current.error} onRetry={current.refresh} /> : null}
       {current.loading ? (
         <LoadingView />
       ) : list.length === 0 ? (
-        <EmptyState
-          icon={view === 'day' ? 'calendar-clear-outline' : 'checkmark-done-circle-outline'}
-          title={view === 'day' ? 'Bu gün için randevu yok' : 'Onay bekleyen randevu yok'}
-          message={view === 'day' ? 'Müşterileriniz randevu aldıkça burada görünecek.' : 'Tüm talepler yanıtlandı.'}
-        />
+        current.error ? null : (
+          <EmptyState message={view === 'day' ? 'Bu gün için randevu yok. Müşterileriniz randevu aldıkça burada görünecek.' : 'Onay bekleyen randevu yok. Tüm talepler yanıtlandı.'} />
+        )
+      ) : view === 'day' ? (
+        <View style={styles.timeline}>
+          {withGaps(list).map((x) => (x.kind === 'gap' ? <TimelineGap key={`gap-${x.start}`} start={x.start} end={x.end} /> : item(x.appointment)))}
+        </View>
       ) : (
-        list.map((a) => <AppointmentCard key={a.no} appointment={a} perspective="business" showDate={view === 'pending'} actions={actions(a)} />)
+        pendingDates.map((d) => (
+          <Section key={d} title={formatDateTitle(d)}>
+            {list.filter((a) => a.appointmentDate === d).map(item)}
+          </Section>
+        ))
       )}
     </Screen>
   );
 }
+
+type TimelineEntry = { kind: 'gap'; start: string; end: string } | { kind: 'item'; appointment: Appointment };
+
+/** Hiçbir randevunun olmadığı aralıkları araya ekler. İptal edilenler zamanı doldurmaz; boşluğun içinde kalanlar ondan sonra listelenir. */
+function withGaps(sorted: Appointment[]): TimelineEntry[] {
+  const entries: TimelineEntry[] = [];
+  let busyUntil: string | null = null;
+  let gapAt = 0;
+  for (const appointment of sorted) {
+    const start = formatTime(appointment.startHour);
+    const end = formatTime(appointment.endHour);
+    if (appointment.status !== 'Cancelled') {
+      if (busyUntil && start > busyUntil) {
+        while (gapAt < entries.length && startsBefore(entries[gapAt], busyUntil)) gapAt++;
+        entries.splice(gapAt, 0, { kind: 'gap', start: busyUntil, end: start });
+      }
+      if (!busyUntil || end > busyUntil) busyUntil = end;
+      entries.push({ kind: 'item', appointment });
+      gapAt = entries.length;
+    } else {
+      entries.push({ kind: 'item', appointment });
+    }
+  }
+  return entries;
+}
+
+const startsBefore = (entry: TimelineEntry, time: string) => entry.kind === 'item' && formatTime(entry.appointment.startHour) < time;
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { gap: spacing.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  stats: { flexDirection: 'row', gap: spacing.xs },
+  timeline: { gap: spacing.sm },
+});

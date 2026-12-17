@@ -1,20 +1,35 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Map, MapPin, Navigation, Search, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { api, type BusinessSummary, type Sector } from '@/api';
 import { useAuth } from '@/auth/auth-context';
-import { BusinessCard, openBusiness, toggleFavorite } from '@/components/business-card';
-import { AppText, Avatar, Chip, ChipScroller, EmptyState, ErrorBanner, Hero, HeroButton, LoadingView, Screen, SectionHeader } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { BusinessListCard, toggleFavorite } from '@/components/business-card';
+import {
+  AppText,
+  Chip,
+  ChipScroller,
+  EmptyState,
+  ErrorBanner,
+  Icon,
+  IconButton,
+  LoadingView,
+  NextAppointmentCard,
+  Screen,
+  Section,
+  TextField,
+  TextLink,
+} from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
 import { useUserLocation } from '@/hooks/use-location';
-import { useTheme } from '@/hooks/use-theme';
-import { sectorIcon } from '@/utils/sector';
+import { radius, spacing, useTheme } from '@/theme';
+import { formatTime, sortByStart, isUpcoming } from '@/utils/format';
+
+const openMap = () => router.navigate('/(customer)/(tabs)/map');
 
 export default function ExploreScreen() {
-  const c = useTheme();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const location = useUserLocation();
   const [sectors, setSectors] = useState<Sector[]>([]);
@@ -38,113 +53,107 @@ export default function ExploreScreen() {
     () => api.businesses.search({ search: debounced || undefined, sectorId, latitude: lat, longitude: lng }),
     [debounced, sectorId, lat, lng],
   );
-  const favorites = useApi(() => api.favorites.list(), []);
+  // Yüklenemezse kart gizli kalır; asıl liste etkilenmez.
+  const appointments = useApi(() => api.appointments.mine());
+  const next = sortByStart((appointments.data ?? []).filter(isUpcoming))[0];
 
   function onToggle(b: BusinessSummary) {
-    void toggleFavorite(b, (isFavorite) => {
-      setData((list) => list?.map((x) => (x.no === b.no ? { ...x, isFavorite } : x)));
-      favorites.setData((list) => (isFavorite ? [...(list ?? []).filter((x) => x.no !== b.no), { ...b, isFavorite }] : list?.filter((x) => x.no !== b.no)));
-    });
+    void toggleFavorite(b, (isFavorite) => setData((list) => list?.map((x) => (x.no === b.no ? { ...x, isFavorite } : x))));
   }
 
   const filtering = !!debounced || !!sectorId;
 
   return (
     <Screen
+      contentStyle={styles.content}
       refreshing={refreshing}
       onRefresh={() => {
         void refresh();
-        void favorites.reload();
-      }}
-      hero={
-        <Hero
-          eyebrow={`Merhaba ${user?.name.split(' ')[0] ?? ''} 👋`}
-          title="Ne için randevu alalım?"
-          right={<HeroButton icon="map-outline" label="Haritada gör" onPress={() => router.navigate('/(customer)/(tabs)/map')} />}>
-          <View style={styles.search}>
-            <Ionicons name="search" size={18} color="#64748B" />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="İşletme, hizmet veya şehir ara"
-              placeholderTextColor="#94A3B8"
-              autoCorrect={false}
-              style={styles.searchInput}
-            />
-            {search ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Aramayı temizle">
-                <Ionicons name="close-circle" size={18} color="#94A3B8" />
-              </Pressable>
-            ) : null}
-          </View>
-        </Hero>
-      }>
-      {!filtering && favorites.data?.length ? (
-        <>
-          <SectionHeader
-            title="Favorilerim"
-            action={
-              <Pressable onPress={() => router.navigate('/(customer)/(tabs)/favorites')} hitSlop={8}>
-                <AppText variant="caption" color={c.primary} style={{ fontWeight: '700' }}>
-                  Tümü
-                </AppText>
-              </Pressable>
-            }
-          />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -Spacing.lg }} contentContainerStyle={{ gap: Spacing.md, paddingHorizontal: Spacing.lg }}>
-            {favorites.data.map((b) => (
-              <Pressable key={b.no} onPress={() => openBusiness(b.no)} style={({ pressed }) => [{ width: 76, alignItems: 'center' }, pressed && { opacity: 0.7 }]}>
-                <View>
-                  <Avatar name={b.name} size={60} />
-                  <View style={[styles.favBadge, { backgroundColor: c.card }]}>
-                    <Ionicons name="heart" size={12} color={c.heart} />
-                  </View>
-                </View>
-                <AppText variant="caption" numberOfLines={2} style={{ textAlign: 'center', marginTop: 6, fontSize: 12, fontWeight: '600' }} color={c.text}>
-                  {b.name}
-                </AppText>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </>
+        void appointments.reload();
+      }}>
+      <View style={styles.top}>
+        <View style={styles.fill}>
+          <AppText color={colors.textMuted} numberOfLines={1}>{`Merhaba ${user?.name.split(' ')[0] ?? ''}`}</AppText>
+          <AppText variant="title" accessibilityRole="header">
+            Bugün ne yaptıralım?
+          </AppText>
+        </View>
+        <IconButton icon={Map} label="Haritada gör" onPress={openMap} />
+      </View>
+
+      <TextField
+        icon={Search}
+        value={search}
+        onChangeText={setSearch}
+        placeholder="İşletme, hizmet veya şehir ara"
+        accessibilityLabel="İşletme ara"
+        autoCorrect={false}
+        returnKeyType="search"
+        right={search ? <IconButton plain icon={X} label="Aramayı temizle" color={colors.textMuted} onPress={() => setSearch('')} /> : undefined}
+      />
+
+      {next && !filtering ? (
+        <NextAppointmentCard
+          date={next.appointmentDate}
+          businessName={next.businessName}
+          detail={[formatTime(next.startHour), next.serviceName, next.employeeName].filter(Boolean).join(' · ')}
+          status={next.status}
+          onPress={() => router.navigate('/(customer)/(tabs)/appointments')}
+        />
       ) : null}
 
-      <SectionHeader title="Kategoriler" />
       <ChipScroller>
-        <Chip label="Tümü" icon="apps-outline" selected={!sectorId} onPress={() => setSectorId(undefined)} />
+        <Chip label="Tümü" selected={!sectorId} onPress={() => setSectorId(undefined)} />
         {sectors.map((s) => (
-          <Chip key={s.no} icon={sectorIcon(s.name)} label={s.name} selected={sectorId === s.no} onPress={() => setSectorId(s.no)} />
+          <Chip key={s.no} label={s.name} selected={sectorId === s.no} onPress={() => setSectorId(s.no)} />
         ))}
       </ChipScroller>
 
-      <SectionHeader
-        title={location.coords ? 'Size en yakın işletmeler' : 'İşletmeler'}
-        action={
-          location.coords ? undefined : (
-            <Pressable onPress={() => void location.request()} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Ionicons name="navigate-outline" size={14} color={c.primary} />
-              <AppText variant="caption" color={c.primary} style={{ fontWeight: '700' }}>
-                {location.status === 'loading' ? 'Konum alınıyor…' : location.status === 'denied' ? 'Konum izni yok' : 'Yakınımdakiler'}
-              </AppText>
-            </Pressable>
+      <Section
+        title={location.coords ? 'Yakınındaki işletmeler' : 'İşletmeler'}
+        right={
+          filtering ? (
+            <TextLink
+              title="Tümü"
+              onPress={() => {
+                setSearch('');
+                setSectorId(undefined);
+              }}
+            />
+          ) : location.coords ? undefined : (
+            <TextLink
+              icon={Navigation}
+              title={location.status === 'loading' ? 'Konum alınıyor…' : location.status === 'denied' ? 'Konum izni yok' : 'Yakınımdakiler'}
+              onPress={() => void location.request()}
+            />
           )
-        }
-      />
+        }>
+        {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
+        {loading ? (
+          <LoadingView />
+        ) : !data?.length ? (
+          error ? null : <EmptyState message="İşletme bulunamadı. Farklı bir arama ya da kategori deneyin." />
+        ) : (
+          data.map((b) => <BusinessListCard key={b.no} business={b} onToggleFavorite={onToggle} />)
+        )}
 
-      {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
-      {loading ? (
-        <LoadingView />
-      ) : !data?.length ? (
-        <EmptyState icon="storefront-outline" title="İşletme bulunamadı" message="Farklı bir arama ya da kategori deneyin." />
-      ) : (
-        data.map((b) => <BusinessCard key={b.no} business={b} onToggleFavorite={onToggle} />)
-      )}
+        <Pressable onPress={openMap} accessibilityRole="button" style={({ pressed }) => [styles.map, { borderColor: colors.placeholder }, pressed && { opacity: 0.6 }]}>
+          <Icon icon={MapPin} color={colors.accent} />
+          <View style={styles.fill}>
+            <AppText variant="cardTitle">Haritada keşfet</AppText>
+            <AppText variant="caption" color={colors.textMuted}>
+              Çevrendeki işletmeleri harita üzerinde gör
+            </AppText>
+          </View>
+        </Pressable>
+      </Section>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', borderRadius: Radius.md, paddingHorizontal: Spacing.md, boxShadow: '0 8px 20px rgba(15, 23, 42, 0.18)' },
-  searchInput: { flex: 1, fontSize: 16, color: '#0F172A', paddingVertical: 13, outlineWidth: 0 },
-  favBadge: { position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  fill: { flex: 1 },
+  content: { gap: spacing.lg },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  map: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderStyle: 'dashed', borderRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
 });

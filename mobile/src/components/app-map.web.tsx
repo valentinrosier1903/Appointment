@@ -1,10 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
+import { MapPin } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Radius } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { radius, spacing, useTheme } from '@/theme';
 import type { AppMapProps } from './app-map.types';
+import { AppText, Icon } from './ui';
 
 export type { AppMapProps, MapPoint } from './app-map.types';
 
@@ -13,7 +13,7 @@ export type { AppMapProps, MapPoint } from './app-map.types';
  * ölçekli, şematik bir zemine yerleştirir. Gerçek harita iOS/Android uygulamasında görünür.
  */
 export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect, userLocation, onPick, pin, bottomInset = 0, style }: AppMapProps) {
-  const c = useTheme();
+  const { colors } = useTheme();
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   const latSpan = (radiusKm * 2.4) / 111;
@@ -29,7 +29,7 @@ export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect
 
   return (
     <Pressable
-      style={[{ flex: 1, backgroundColor: c.muted, overflow: 'hidden', cursor: onPick ? 'pointer' : 'auto' }, style]}
+      style={[{ flex: 1, backgroundColor: colors.surfaceAlt, overflow: 'hidden', cursor: onPick ? 'pointer' : 'auto' }, style]}
       onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
       onPress={
         onPick
@@ -43,14 +43,14 @@ export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect
           : undefined
       }>
       {Array.from({ length: lines.v }, (_, i) => (
-        <View key={`v${i}`} pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: i * grid, width: StyleSheet.hairlineWidth, backgroundColor: c.border }} />
+        <View key={`v${i}`} pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: i * grid, width: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
       ))}
       {Array.from({ length: lines.h }, (_, i) => (
-        <View key={`h${i}`} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: i * grid, height: StyleSheet.hairlineWidth, backgroundColor: c.border }} />
+        <View key={`h${i}`} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: i * grid, height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />
       ))}
 
       {size.width > 0 && userLocation && inside(project(userLocation)) ? (
-        <View pointerEvents="none" style={[styles.user, { ...project(userLocation), borderColor: c.card }]} />
+        <View pointerEvents="none" style={[styles.user, { ...project(userLocation), backgroundColor: colors.infoText, borderColor: colors.surface, boxShadow: `0 0 0 6px ${colors.infoBg}` }]} />
       ) : null}
 
       {size.width > 0
@@ -60,12 +60,12 @@ export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect
             const selected = p.id === selectedId;
             return (
               <Pressable key={p.id} onPress={() => onSelect?.(p.id)} accessibilityLabel={p.title} style={[styles.marker, { left: pos.left, top: pos.top, zIndex: selected ? 2 : 1 }]}>
-                <Ionicons name="location-sharp" size={selected ? 40 : 32} color={selected ? c.heart : c.primaryDark} />
+                <Icon icon={MapPin} size={selected ? 40 : 32} color={colors.surface} fill={selected ? colors.favorite : colors.accent} />
                 {selected ? (
-                  <View style={[styles.label, { backgroundColor: c.card, borderColor: c.border }]}>
-                    <Text numberOfLines={1} style={{ color: c.text, fontSize: 12, fontWeight: '700' }}>
+                  <View style={[styles.label, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <AppText variant="badge" numberOfLines={1}>
                       {p.title}
-                    </Text>
+                    </AppText>
                   </View>
                 ) : null}
               </Pressable>
@@ -75,13 +75,14 @@ export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect
 
       {size.width > 0 && pin ? (
         <View pointerEvents="none" style={[styles.marker, project(pin)]}>
-          <Ionicons name="location-sharp" size={38} color={c.primaryDark} />
+          <Icon icon={MapPin} size={40} color={colors.surface} fill={colors.accent} />
         </View>
       ) : null}
 
-      <View pointerEvents="none" style={[styles.note, { backgroundColor: c.card, borderColor: c.border, bottom: 8 + bottomInset }]}>
-        <Ionicons name="information-circle-outline" size={13} color={c.textSecondary} />
-        <Text style={{ color: c.textSecondary, fontSize: 11 }}>Web önizlemesi · gerçek harita mobil uygulamada</Text>
+      <View pointerEvents="none" style={[styles.note, { backgroundColor: colors.surface, borderColor: colors.border, bottom: 8 + bottomInset }]}>
+        <AppText variant="tab" color={colors.textMuted}>
+          Web önizlemesi · gerçek harita mobil uygulamada
+        </AppText>
       </View>
     </Pressable>
   );
@@ -90,7 +91,7 @@ export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect
 const styles = StyleSheet.create({
   // İğnenin ucu koordinata gelsin diye sola/yukarı kaydırılır.
   marker: { position: 'absolute', alignItems: 'center', transform: [{ translateX: '-50%' }, { translateY: '-100%' }] },
-  label: { position: 'absolute', top: -24, paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.sm, borderWidth: StyleSheet.hairlineWidth, maxWidth: 180 },
-  user: { position: 'absolute', width: 18, height: 18, borderRadius: 9, marginLeft: -9, marginTop: -9, backgroundColor: '#2563EB', borderWidth: 3, boxShadow: '0 0 0 6px rgba(37, 99, 235, 0.2)' },
-  note: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  label: { position: 'absolute', top: -24, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth, maxWidth: 180 },
+  user: { position: 'absolute', width: 18, height: 18, borderRadius: 9, marginLeft: -9, marginTop: -9, borderWidth: 3 },
+  note: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
 });

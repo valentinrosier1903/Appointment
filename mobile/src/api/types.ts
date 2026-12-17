@@ -139,8 +139,73 @@ export interface Employee {
   city?: string;
   notes?: string;
   profileImagePath?: string;
+  /** Tamamladığı randevulardan aldığı komisyon yüzdesi (0–100). */
+  commissionRate: number;
   serviceIds: number[];
   permission: EmployeePermission;
+}
+
+export interface AppNotification {
+  no: number;
+  title: string;
+  body: string;
+  appointmentId?: number;
+  isRead: boolean;
+  createdAt: string; // UTC ISO
+}
+
+export interface Expense {
+  no: number;
+  date: string;
+  amount: number;
+  category: string;
+  description?: string;
+}
+
+export interface SaveExpenseRequest {
+  date: string;
+  amount: number;
+  category: string;
+  description?: string;
+}
+
+export interface EmployeeEarning {
+  employeeId?: number | null;
+  employeeName: string;
+  completedCount: number;
+  revenue: number;
+  commission: number;
+}
+
+/** Dönem özeti. net = income − expenses − commissions. */
+export interface FinanceSummary {
+  from: string;
+  to: string;
+  income: number;
+  completedCount: number;
+  expectedIncome: number;
+  expectedCount: number;
+  expenses: number;
+  commissions: number;
+  net: number;
+  employees: EmployeeEarning[];
+}
+
+/** Çalışanın randevu alamayacağı saat aralığı. */
+export interface EmployeeTimeOff {
+  no: number;
+  employeeId: number;
+  date: string; // "2026-12-14"
+  startHour: string; // "13:00:00"
+  endHour: string;
+  note?: string;
+}
+
+export interface SaveEmployeeTimeOffRequest {
+  date: string;
+  startHour: string;
+  endHour: string;
+  note?: string;
 }
 
 export interface Customer {
@@ -220,6 +285,7 @@ export interface SaveEmployeeRequest {
   mobileNo?: string;
   email?: string;
   notes?: string;
+  commissionRate: number;
   serviceIds: number[];
   permission: EmployeePermission;
 }

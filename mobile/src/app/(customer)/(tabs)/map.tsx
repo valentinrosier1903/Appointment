@@ -1,28 +1,28 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Info, LocateFixed } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api, type BusinessSummary } from '@/api';
 import { AppMap, type MapPoint } from '@/components/app-map';
-import { FavoriteButton, openBusiness, toggleFavorite } from '@/components/business-card';
-import { AppText, Avatar, Chip, ChipScroller, Pill, Row } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { BusinessListCard, openBusiness, toggleFavorite } from '@/components/business-card';
+import { AppText, Card, Chip, ChipScroller, EmptyState, Icon, IconButton } from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
+import { useDragScroll } from '@/hooks/use-drag-scroll';
 import { DEFAULT_CENTER, requestLocation, useUserLocation, type Coords } from '@/hooks/use-location';
-import { useTheme } from '@/hooks/use-theme';
-import { formatDistance, sectorIcon } from '@/utils/sector';
+import { radius, size, spacing, useTheme } from '@/theme';
 
 const RADII = [2, 5, 10, 25, 50];
-const CARD_WIDTH = 270;
+const CARD_WIDTH = 300;
 
 export default function MapScreen() {
-  const c = useTheme();
+  const { colors } = useTheme();
   const location = useUserLocation();
   const [radiusKm, setRadiusKm] = useState(5);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [focus, setFocus] = useState<Coords | null>(null);
   const carousel = useRef<ScrollViewInstance>(null);
+  useDragScroll(carousel);
 
   useEffect(() => {
     void requestLocation();
@@ -41,7 +41,7 @@ export default function MapScreen() {
     setSelectedId(b.no);
     if (fromMap) {
       const index = list.findIndex((x) => x.no === b.no);
-      carousel.current?.scrollTo({ x: index * (CARD_WIDTH + Spacing.md), animated: true });
+      carousel.current?.scrollTo({ x: index * (CARD_WIDTH + spacing.sm), animated: true });
     } else {
       setFocus({ latitude: b.latitude!, longitude: b.longitude! });
     }
@@ -62,15 +62,17 @@ export default function MapScreen() {
           ? 'Konum alınamadı · İstanbul merkezi gösteriliyor'
           : null;
 
+  const floating = { boxShadow: `0 6px 20px ${colors.shadow}` };
+
   return (
-    <View style={{ flex: 1, backgroundColor: c.background }}>
+    <View style={[styles.fill, { backgroundColor: colors.bg }]}>
       <AppMap
         center={focus ?? origin}
         radiusKm={focus ? Math.min(radiusKm, 2) : radiusKm}
         points={points}
         selectedId={selectedId}
         userLocation={location.coords}
-        bottomInset={132}
+        bottomInset={116}
         onSelect={(id) => {
           const b = list.find((x) => x.no === id);
           if (b) select(b, true);
@@ -78,93 +80,61 @@ export default function MapScreen() {
       />
 
       <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.top}>
-        <View style={[styles.panel, { backgroundColor: c.card, borderColor: c.border, boxShadow: `0 6px 20px ${c.shadow}` }]}>
-          <Row style={{ justifyContent: 'space-between', marginBottom: Spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <AppText variant="heading">Yakınımdaki işletmeler</AppText>
-              <AppText variant="caption">
+        <Card style={[styles.panel, floating]}>
+          <View style={styles.row}>
+            <View style={styles.fill}>
+              <AppText variant="section" accessibilityRole="header">
+                Yakınımdaki işletmeler
+              </AppText>
+              <AppText variant="caption" color={error ? colors.dangerText : colors.textMuted}>
                 {loading ? 'Aranıyor…' : error ? error : `${radiusKm} km içinde ${list.length} işletme`}
               </AppText>
             </View>
-            <Pressable
-              onPress={recenter}
-              accessibilityLabel="Konumuma dön"
-              style={({ pressed }) => [styles.locate, { backgroundColor: c.primarySoft }, pressed && { opacity: 0.7 }]}>
-              <Ionicons name="locate" size={20} color={c.primary} />
-            </Pressable>
-          </Row>
+            <IconButton icon={LocateFixed} color={colors.accent} label="Konumuma dön" onPress={recenter} />
+          </View>
           <ChipScroller>
             {RADII.map((r) => (
               <Chip key={r} label={`${r} km`} selected={radiusKm === r} onPress={() => setRadiusKm(r)} />
             ))}
           </ChipScroller>
           {status ? (
-            <Row gap={6} style={{ marginTop: Spacing.sm }}>
-              <Ionicons name="information-circle-outline" size={14} color={c.warning} />
-              <AppText variant="caption" color={c.warning} style={{ flex: 1, fontSize: 12 }}>
+            <View style={styles.status}>
+              <Icon icon={Info} size={16} color={colors.warningText} />
+              <AppText variant="small" color={colors.warningText} style={styles.fill}>
                 {status}
               </AppText>
-            </Row>
+            </View>
           ) : null}
-        </View>
+        </Card>
       </SafeAreaView>
 
       <View pointerEvents="box-none" style={styles.bottom}>
         {!loading && list.length === 0 ? (
-          <View style={[styles.empty, { backgroundColor: c.card, borderColor: c.border }]}>
-            <Ionicons name="map-outline" size={20} color={c.textSecondary} />
-            <AppText variant="caption" style={{ flex: 1 }}>
-              Bu alanda konumu kayıtlı işletme yok. Yarıçapı büyütmeyi deneyin.
-            </AppText>
-          </View>
+          error ? null : (
+            <View style={[styles.empty, { backgroundColor: colors.surface }, floating]}>
+              <EmptyState message="Bu alanda konumu kayıtlı işletme yok. Mesafeyi büyütmeyi deneyin." />
+            </View>
+          )
         ) : (
           <ScrollView
             ref={carousel}
             horizontal
             showsHorizontalScrollIndicator={false}
-            snapToInterval={CARD_WIDTH + Spacing.md}
+            snapToInterval={CARD_WIDTH + spacing.sm}
             decelerationRate="fast"
-            style={{ flexGrow: 0 }}
-            contentContainerStyle={{ gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm }}>
+            style={styles.carousel}
+            contentContainerStyle={styles.cards}>
             {list.map((b) => {
               const selected = b.no === selectedId;
               return (
-                <Pressable
-                  key={b.no}
-                  onPress={() => (selected ? openBusiness(b.no) : select(b, false))}
-                  style={[
-                    styles.card,
-                    { backgroundColor: c.card, borderColor: selected ? c.primary : c.border, borderWidth: selected ? 2 : StyleSheet.hairlineWidth, boxShadow: `0 6px 20px ${c.shadow}` },
-                  ]}>
-                  <Row gap={Spacing.md} style={{ alignItems: 'flex-start' }}>
-                    <Avatar name={b.name} size={46} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <AppText style={{ fontWeight: '700' }} numberOfLines={1}>
-                        {b.name}
-                      </AppText>
-                      <Row gap={4}>
-                        <Ionicons name={sectorIcon(b.sectorName)} size={13} color={c.textSecondary} />
-                        <AppText variant="caption" numberOfLines={1} style={{ flex: 1, fontSize: 13 }}>
-                          {[b.sectorName, b.city].filter(Boolean).join(' · ')}
-                        </AppText>
-                      </Row>
-                    </View>
-                    <FavoriteButton
-                      size={18}
-                      active={b.isFavorite}
-                      onPress={() => void toggleFavorite(b, (isFavorite) => setData((items) => items?.map((x) => (x.no === b.no ? { ...x, isFavorite } : x))))}
-                    />
-                  </Row>
-                  <Row style={{ justifyContent: 'space-between', marginTop: Spacing.sm }}>
-                    {formatDistance(b.distanceKm) ? <Pill icon="navigate" label={formatDistance(b.distanceKm)!} /> : <View />}
-                    <Pressable onPress={() => openBusiness(b.no)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                      <AppText variant="caption" color={c.primary} style={{ fontWeight: '700' }}>
-                        Randevu al
-                      </AppText>
-                      <Ionicons name="chevron-forward" size={14} color={c.primary} />
-                    </Pressable>
-                  </Row>
-                </Pressable>
+                <View key={b.no} style={[styles.card, floating]}>
+                  <BusinessListCard
+                    business={b}
+                    selected={selected}
+                    onPress={() => (selected ? openBusiness(b.no) : select(b, false))}
+                    onToggleFavorite={() => void toggleFavorite(b, (isFavorite) => setData((items) => items?.map((x) => (x.no === b.no ? { ...x, isFavorite } : x))))}
+                  />
+                </View>
               );
             })}
           </ScrollView>
@@ -175,10 +145,15 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { position: 'absolute', top: 0, left: 0, right: 0, padding: Spacing.md },
-  panel: { borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.md, marginTop: Spacing.sm },
-  locate: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: Spacing.sm },
-  card: { width: CARD_WIDTH, borderRadius: Radius.lg, padding: Spacing.md },
-  empty: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, margin: Spacing.lg, padding: Spacing.md, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  fill: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, padding: spacing.sm },
+  // Yatay boşluk ChipScroller'ın kenardan kenara kayması için 20.
+  panel: { paddingHorizontal: spacing.lg, gap: spacing.sm, overflow: 'hidden', width: '100%', maxWidth: size.maxContent, alignSelf: 'center' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: spacing.sm },
+  carousel: { flexGrow: 0 },
+  cards: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  card: { width: CARD_WIDTH, borderRadius: radius.card },
+  empty: { marginHorizontal: spacing.lg, borderRadius: radius.card },
 });

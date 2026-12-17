@@ -12,6 +12,8 @@ interface AuthState {
   registerBusiness: (body: RegisterBusinessRequest) => Promise<void>;
   /** Google id_token / Facebook access_token ile giriş. */
   externalLogin: (provider: ExternalProvider, token: string, role: Role) => Promise<void>;
+  /** E-postadaki kodla yeni şifre belirler ve oturum açar. */
+  resetPassword: (email: string, role: Role, code: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   /** İşletme ↔ müşteri modu arasında geçer. */
   switchRole: () => Promise<void>;
@@ -66,6 +68,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerCustomer: async (body) => persist(await api.auth.registerCustomer(body)),
       registerBusiness: async (body) => persist(await api.auth.registerBusiness(body)),
       externalLogin: async (provider, token, role) => persist(await api.auth.externalLogin(provider, token, role)),
+      resetPassword: async (email, role, code, newPassword) =>
+        persist(await api.auth.resetPassword(email.trim(), role, code.trim(), newPassword)),
       logout: () => persist(null),
       switchRole: async () => persist(await api.auth.switchRole()),
       updateUserName: (name) => {

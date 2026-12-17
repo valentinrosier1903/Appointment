@@ -40,7 +40,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#4F46E5",
+          "backgroundColor": "#1F6F5C",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -57,7 +57,8 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.115159059094-dehspakvq0plrmcom742aftlunavfo5p"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": false,

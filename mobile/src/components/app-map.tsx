@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import MapView, { Marker, type Region } from 'react-native-maps';
 
-import { useAppTheme } from '@/theme/theme-context';
+import { useTheme } from '@/theme';
 import type { AppMapProps } from './app-map.types';
 
 export type { AppMapProps, MapPoint } from './app-map.types';
@@ -15,7 +15,7 @@ function toRegion(center: { latitude: number; longitude: number }, radiusKm: num
 
 /** Native harita (iOS: Apple Haritalar, Android: Google Haritalar). Web sürümü: app-map.web.tsx */
 export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect, userLocation, onPick, pin, interactive = true, style }: AppMapProps) {
-  const { colors: c, scheme } = useAppTheme();
+  const { colors, scheme } = useTheme();
   const ref = useRef<MapView>(null);
   const first = useRef(true);
 
@@ -47,11 +47,11 @@ export function AppMap({ center, radiusKm = 5, points = [], selectedId, onSelect
           coordinate={{ latitude: p.latitude, longitude: p.longitude }}
           title={p.title}
           description={p.subtitle}
-          pinColor={p.id === selectedId ? c.heart : c.primaryDark}
+          pinColor={p.id === selectedId ? colors.favorite : colors.accent}
           onPress={() => onSelect?.(p.id)}
         />
       ))}
-      {pin ? <Marker coordinate={pin} pinColor={c.primaryDark} /> : null}
+      {pin ? <Marker coordinate={pin} pinColor={colors.accent} /> : null}
     </MapView>
   );
 }

@@ -1,15 +1,15 @@
+import { House, MapPin, User } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { api, API_URL, type Customer } from '@/api';
 import { useAuth } from '@/auth/auth-context';
+import { RoleSwitchSection, ThemeSection } from '@/components/preferences';
 import { AccountSection } from '@/components/profile-section';
-import { PhoneField } from '@/components/phone-field';
-import { RoleSwitchHeroButton, RoleSwitchSection, ThemeSection } from '@/components/preferences';
-import { AppText, Avatar, Button, Card, ErrorBanner, Hero, LoadingView, notify, Row, Screen, SectionHeader, TextField } from '@/components/ui';
-import { countryByDial, formatPhone, isCompletePhone } from '@/utils/phone';
-import { Spacing } from '@/constants/theme';
+import { AppText, Avatar, Button, Card, ErrorBanner, LoadingView, notify, PhoneField, Screen, ScreenHeader, Section, TextField } from '@/components/ui';
 import { errorMessage, useApi } from '@/hooks/use-api';
+import { spacing, useTheme } from '@/theme';
+import { countryByDial, formatPhone, isCompletePhone } from '@/utils/phone';
 
 function ProfileForm({ customer }: { customer: Customer }) {
   const { updateUserName } = useAuth();
@@ -46,58 +46,73 @@ function ProfileForm({ customer }: { customer: Customer }) {
   }
 
   return (
-    <>
-      <SectionHeader title="Bilgilerim" />
-      <TextField label="Ad soyad" icon="person-outline" value={form.name} onChangeText={(name) => setForm((f) => ({ ...f, name }))} />
-      <PhoneField
-        country={country}
-        value={form.mobileNo}
-        onChange={(mobileNo, next) => {
-          setCountry(next);
-          setForm((f) => ({ ...f, mobileNo }));
-        }}
-      />
-      <TextField label="Şehir" icon="business-outline" value={form.city} onChangeText={(city) => setForm((f) => ({ ...f, city }))} />
-      <TextField label="Adres" value={form.address} multiline onChangeText={(address) => setForm((f) => ({ ...f, address }))} />
-      <Button title="Kaydet" onPress={save} loading={saving} />
-    </>
+    <Section title="Bilgilerim">
+      <View style={styles.form}>
+        <TextField label="Ad soyad" icon={User} value={form.name} onChangeText={(name) => setForm((f) => ({ ...f, name }))} />
+        <PhoneField
+          country={country}
+          value={form.mobileNo}
+          onChange={(mobileNo, next) => {
+            setCountry(next);
+            setForm((f) => ({ ...f, mobileNo }));
+          }}
+        />
+        <TextField label="Şehir" icon={MapPin} value={form.city} onChangeText={(city) => setForm((f) => ({ ...f, city }))} />
+        <TextField label="Adres" icon={House} value={form.address} multiline onChangeText={(address) => setForm((f) => ({ ...f, address }))} />
+        <Button title="Kaydet" onPress={save} loading={saving} />
+      </View>
+    </Section>
   );
 }
 
 export default function CustomerProfileScreen() {
+  const { colors } = useTheme();
   const { data, loading, error, refresh } = useApi(() => api.customer.me());
 
-  if (loading) return <LoadingView />;
-
   return (
-    <Screen hero={<Hero title="Profil" subtitle="Hesabınız ve tercihleriniz" right={<RoleSwitchHeroButton />} />}>
-      {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
-      {data ? (
-        <Card>
-          <Row gap={Spacing.md}>
-            <Avatar name={data.name} size={56} />
-            <View style={{ flex: 1 }}>
-              <AppText variant="heading">{data.name}</AppText>
-              <AppText variant="caption">{data.email}</AppText>
-              <AppText variant="caption">{formatPhone(data.phoneCountryCode, data.mobileNo)}</AppText>
-            </View>
-          </Row>
-        </Card>
-      ) : null}
+    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen>
+        <ScreenHeader title="Profil" subtitle="Hesabınız ve tercihleriniz" />
+        <View style={styles.sections}>
+          {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
+          {loading ? <LoadingView /> : null}
+          {data ? (
+            <Card style={styles.user}>
+              <Avatar name={data.name} size={64} />
+              <View style={styles.fill}>
+                <AppText variant="section">{data.name}</AppText>
+                {[data.email, data.mobileNo ? formatPhone(data.phoneCountryCode, data.mobileNo) : null].filter(Boolean).map((line) => (
+                  <AppText key={line} variant="caption" color={colors.textMuted} numberOfLines={1}>
+                    {line}
+                  </AppText>
+                ))}
+              </View>
+            </Card>
+          ) : null}
+          {data && !data.mobileNo ? (
+            <ErrorBanner message="Telefon numaranız eksik. İşletmelerin size ulaşabilmesi için aşağıdan ekleyip kaydedin." />
+          ) : null}
 
-      {data && !data.mobileNo ? (
-        <ErrorBanner message="Telefon numaranız eksik. İşletmelerin size ulaşabilmesi için aşağıdan ekleyip kaydedin." />
-      ) : null}
+          <RoleSwitchSection />
+          <ThemeSection />
+          {data ? <ProfileForm key={data.no} customer={data} /> : null}
+          <AccountSection />
 
-      <RoleSwitchSection />
-      <ThemeSection />
-
-      {data ? <ProfileForm key={data.no} customer={data} /> : null}
-
-      <AccountSection />
-      <AppText variant="caption" style={{ textAlign: 'center', marginBottom: Spacing.lg }}>
-        API: {API_URL}
-      </AppText>
-    </Screen>
+          {__DEV__ ? (
+            <AppText variant="small" color={colors.textMuted} style={styles.dev}>
+              {`API: ${API_URL}`}
+            </AppText>
+          ) : null}
+        </View>
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  sections: { gap: spacing.xl },
+  form: { gap: spacing.md },
+  user: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  dev: { textAlign: 'center' },
+});

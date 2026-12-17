@@ -1,60 +1,81 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { ChevronRight, Plus, TriangleAlert } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { api } from '@/api';
-import { AppText, Button, Card, EmptyState, ErrorBanner, Hero, HeroButton, LoadingView, Row, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { AppText, Button, DashedButton, EmptyState, ErrorBanner, Icon, ListGroup, ListRow, LoadingView, Screen, ScreenHeader } from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
-import { useTheme } from '@/hooks/use-theme';
+import { spacing, useTheme } from '@/theme';
 import { formatDuration, formatPrice } from '@/utils/format';
 
+const addService = () => router.push('/service-form');
+
 export default function ServicesScreen() {
-  const c = useTheme();
+  const { colors } = useTheme();
   const { data, loading, error, refreshing, refresh } = useApi(() => api.myBusiness.services());
+  const employees = useApi(() => api.myBusiness.employees());
+
+  // Çalışan tanımlıysa randevular çalışanlara atanır: hizmeti veren çalışan yoksa o hizmete saat çıkmaz.
+  // (Hizmet listesi boş olan çalışan tüm hizmetleri verir.)
+  const staff = employees.data ?? [];
+  const hasNoStaff = (serviceId: number) =>
+    staff.length > 0 && !staff.some((e) => e.serviceIds.length === 0 || e.serviceIds.includes(serviceId));
 
   return (
     <Screen
       refreshing={refreshing}
-      onRefresh={refresh}
-      hero={<Hero title="Hizmetler" subtitle="Sunduğunuz hizmetler ve fiyatlar" right={<HeroButton icon="add" label="Ekle" onPress={() => router.push('/service-form')} />} />}>
-
-      {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
-      {loading ? (
-        <LoadingView />
-      ) : !data?.length ? (
-        <EmptyState
-          icon="pricetags-outline"
-          title="Henüz hizmet eklemediniz"
-          message="Müşterilerin randevu alabilmesi için en az bir hizmet ekleyin."
-          action={<Button title="Hizmet ekle" icon="add" onPress={() => router.push('/service-form')} />}
-        />
-      ) : (
-        data.map((s) => (
-          <Card key={s.no} style={{ marginBottom: Spacing.sm }} onPress={() => router.push({ pathname: '/service-form', params: { id: s.no } })}>
-            <Row>
-              <View style={{ flex: 1 }}>
-                <AppText style={{ fontWeight: '700' }}>{s.name}</AppText>
-                {s.description ? (
-                  <AppText variant="caption" numberOfLines={2}>
-                    {s.description}
-                  </AppText>
-                ) : null}
-                <Row gap={Spacing.md} style={{ marginTop: 6 }}>
-                  <Row gap={4}>
-                    <Ionicons name="time-outline" size={14} color={c.textSecondary} />
-                    <AppText variant="caption">{formatDuration(s.duration)}</AppText>
-                  </Row>
-                  <AppText variant="caption" color={c.primary} style={{ fontWeight: '700' }}>
-                    {formatPrice(s.price)}
-                  </AppText>
-                </Row>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
-            </Row>
-          </Card>
-        ))
-      )}
+      onRefresh={() => {
+        void refresh();
+        void employees.refresh();
+      }}>
+      <ScreenHeader
+        title="Hizmetler"
+        subtitle={data?.length ? `${data.length} hizmet` : 'Sunduğunuz hizmetler ve fiyatlar'}
+        right={<Button size="sm" icon={Plus} title="Hizmet" onPress={addService} />}
+      />
+      <View style={styles.content}>
+        {error ? <ErrorBanner message={error} onRetry={refresh} /> : null}
+        {loading ? (
+          <LoadingView />
+        ) : !data?.length ? (
+          error ? null : <EmptyState message="Müşterilerin randevu alabilmesi için en az bir hizmet ekleyin." actionLabel="Hizmet ekle" onAction={addService} />
+        ) : (
+          <>
+            <ListGroup>
+              {data.map((s) => (
+                <ListRow
+                  key={s.no}
+                  title={s.name}
+                  subtitle={[formatDuration(s.duration), s.description].filter(Boolean).join(' · ')}
+                  onPress={() => router.push({ pathname: '/service-form', params: { id: s.no } })}
+                  right={
+                    <View style={styles.price}>
+                      <AppText variant="rowPrice">{formatPrice(s.price)}</AppText>
+                      <Icon icon={ChevronRight} color={colors.textMuted} />
+                    </View>
+                  }>
+                  {hasNoStaff(s.no) ? (
+                    <View style={styles.warning}>
+                      <Icon icon={TriangleAlert} size={16} color={colors.warningText} />
+                      <AppText variant="note" color={colors.warningText} style={styles.fill}>
+                        Bu hizmeti veren çalışan yok; müşteriler randevu alamaz. Ekip sekmesinden bir çalışana ekleyin.
+                      </AppText>
+                    </View>
+                  ) : null}
+                </ListRow>
+              ))}
+            </ListGroup>
+            <DashedButton icon={Plus} title="Yeni hizmet ekle" onPress={addService} />
+          </>
+        )}
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { gap: spacing.md },
+  price: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
+  warning: { flexDirection: 'row', gap: 6, marginTop: 6 },
+});

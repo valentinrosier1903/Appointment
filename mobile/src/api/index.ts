@@ -1,5 +1,6 @@
 import { http } from './client';
 import type {
+  AppNotification,
   Appointment,
   AppointmentStatus,
   AuthResponse,
@@ -12,12 +13,17 @@ import type {
   CreateAppointmentRequest,
   Customer,
   Employee,
+  EmployeeTimeOff,
+  Expense,
+  FinanceSummary,
   ExternalProvider,
   ExternalProviderInfo,
   RegisterBusinessRequest,
   RegisterCustomerRequest,
   Role,
   SaveEmployeeRequest,
+  SaveEmployeeTimeOffRequest,
+  SaveExpenseRequest,
   SaveServiceRequest,
   Sector,
   UpdateBusinessRequest,
@@ -37,6 +43,11 @@ export const api = {
     registerCustomer: (body: RegisterCustomerRequest) => http.post<AuthResponse>('/api/auth/register/customer', body),
     changePassword: (currentPassword: string, newPassword: string) =>
       http.post<boolean>('/api/auth/change-password', { currentPassword, newPassword }),
+    /** Hesap varsa e-postasına 6 haneli sıfırlama kodu gönderir (yanıt her durumda aynıdır). */
+    forgotPassword: (email: string, role: Role) => http.post<boolean>('/api/auth/forgot-password', { email, role }),
+    /** Kodla yeni şifre belirler; başarılıysa oturum token'ı döner. */
+    resetPassword: (email: string, role: Role, code: string, newPassword: string) =>
+      http.post<AuthResponse>('/api/auth/reset-password', { email, role, code, newPassword }),
     /** İşletme ↔ müşteri profili arasında geçiş; yeni rol için token döner. */
     switchRole: () => http.post<AuthResponse>('/api/auth/switch-role'),
     externalProviders: () => http.get<ExternalProviderInfo[]>('/api/auth/external/providers'),
@@ -65,6 +76,12 @@ export const api = {
     remove: (businessId: number) => http.delete<boolean>(`/api/favorites/${businessId}`),
   },
 
+  notifications: {
+    list: () => http.get<AppNotification[]>('/api/notifications'),
+    unreadCount: () => http.get<number>('/api/notifications/unread-count'),
+    readAll: () => http.post<boolean>('/api/notifications/read-all'),
+  },
+
   customer: {
     me: () => http.get<Customer>('/api/customers/me'),
     update: (body: UpdateCustomerRequest) => http.put<Customer>('/api/customers/me', body),
@@ -88,6 +105,19 @@ export const api = {
     createEmployee: (body: SaveEmployeeRequest) => http.post<Employee>('/api/my-business/employees', body),
     updateEmployee: (id: number, body: SaveEmployeeRequest) => http.put<Employee>(`/api/my-business/employees/${id}`, body),
     deleteEmployee: (id: number) => http.delete<boolean>(`/api/my-business/employees/${id}`),
+
+    /** Çalışanın bugünden itibaren izin (off) saatleri. */
+    timeOffs: (employeeId: number) => http.get<EmployeeTimeOff[]>(`/api/my-business/employees/${employeeId}/time-offs`),
+    addTimeOff: (employeeId: number, body: SaveEmployeeTimeOffRequest) =>
+      http.post<EmployeeTimeOff>(`/api/my-business/employees/${employeeId}/time-offs`, body),
+    deleteTimeOff: (employeeId: number, id: number) =>
+      http.delete<boolean>(`/api/my-business/employees/${employeeId}/time-offs/${id}`),
+
+    /** Gelir, gider ve komisyon özeti (tarihler "YYYY-MM-DD", ikisi de dahil). */
+    financeSummary: (from: string, to: string) => http.get<FinanceSummary>('/api/my-business/finance/summary', { from, to }),
+    expenses: (from: string, to: string) => http.get<Expense[]>('/api/my-business/finance/expenses', { from, to }),
+    addExpense: (body: SaveExpenseRequest) => http.post<Expense>('/api/my-business/finance/expenses', body),
+    deleteExpense: (id: number) => http.delete<boolean>(`/api/my-business/finance/expenses/${id}`),
 
     customers: () => http.get<Customer[]>('/api/my-business/customers'),
     appointments: (query: { from?: string; to?: string; status?: AppointmentStatus }) =>

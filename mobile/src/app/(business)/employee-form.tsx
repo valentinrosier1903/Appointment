@@ -1,16 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { api, type BusinessService, type EmployeePermission } from '@/api';
-import { AppText, Button, Card, Chip, confirm, ErrorBanner, LoadingView, notify, Row, Screen, SectionHeader, SwitchRow, TextField } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { EmployeeTimeOffSection } from '@/components/employee-time-off';
+import { AppText, Button, Chip, confirm, FormScreen, InfoNote, ListGroup, notify, Section, SwitchRow, TextField } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
+import { spacing, useTheme } from '@/theme';
 
 export default function EmployeeFormScreen() {
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const employeeId = id ? Number(id) : undefined;
   const [services, setServices] = useState<BusinessService[]>([]);
-  const [form, setForm] = useState({ firstName: '', lastName: '', mobileNo: '', email: '', notes: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', mobileNo: '', email: '', notes: '', commissionRate: '0' });
   const [serviceIds, setServiceIds] = useState<number[]>([]);
   const [permission, setPermission] = useState<EmployeePermission>({ gainSee: false, appointmentsSee: true, addedCustomer: false });
   const [loading, setLoading] = useState(true);
@@ -22,7 +26,7 @@ export default function EmployeeFormScreen() {
       .then(([s, e]) => {
         setServices(s);
         if (e) {
-          setForm({ firstName: e.firstName, lastName: e.lastName, mobileNo: e.mobileNo ?? '', email: e.email ?? '', notes: e.notes ?? '' });
+          setForm({ firstName: e.firstName, lastName: e.lastName, mobileNo: e.mobileNo ?? '', email: e.email ?? '', notes: e.notes ?? '', commissionRate: String(e.commissionRate ?? 0) });
           setServiceIds(e.serviceIds);
           setPermission(e.permission);
         }
@@ -36,6 +40,8 @@ export default function EmployeeFormScreen() {
 
   async function save() {
     if (!form.firstName.trim()) return setError('Ad zorunludur.');
+    const commissionRate = Number(form.commissionRate.replace(',', '.') || '0');
+    if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) return setError('Komisyon oranı 0 ile 100 arasında olmalıdır.');
     setSaving(true);
     setError(null);
     const body = {
@@ -44,6 +50,7 @@ export default function EmployeeFormScreen() {
       mobileNo: form.mobileNo.trim() || undefined,
       email: form.email.trim() || undefined,
       notes: form.notes.trim() || undefined,
+      commissionRate,
       serviceIds,
       permission,
     };
@@ -68,36 +75,63 @@ export default function EmployeeFormScreen() {
     }
   }
 
-  if (loading) return <LoadingView />;
-
   return (
-    <Screen edges={[]}>
-      {error ? <ErrorBanner message={error} /> : null}
+    <FormScreen
+      title={employeeId ? 'Çalışanı düzenle' : 'Yeni çalışan'}
+      submitTitle={employeeId ? 'Kaydet' : 'Çalışanı ekle'}
+      onSubmit={save}
+      saving={saving}
+      loading={loading}
+      error={error}>
       <TextField label="Ad" value={form.firstName} onChangeText={set('firstName')} />
       <TextField label="Soyad" value={form.lastName} onChangeText={set('lastName')} />
       <TextField label="Telefon" value={form.mobileNo} onChangeText={set('mobileNo')} keyboardType="phone-pad" />
       <TextField label="E-posta" value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" />
 
-      <SectionHeader title="Verdiği hizmetler" />
-      <AppText variant="caption" style={{ marginBottom: Spacing.sm }}>
-        Hiçbirini seçmezseniz tüm hizmetleri verebilir.
-      </AppText>
-      <Row style={{ flexWrap: 'wrap', marginBottom: Spacing.md }}>
-        {services.map((s) => (
-          <Chip key={s.no} label={s.name} selected={serviceIds.includes(s.no)} onPress={() => toggleService(s.no)} />
-        ))}
-      </Row>
+      <View style={styles.sections}>
+        <Section title="Verdiği hizmetler">
+          <AppText variant="caption" color={colors.textMuted}>
+            Hiçbirini seçmezseniz tüm hizmetleri verebilir.
+          </AppText>
+          <View style={styles.chips}>
+            {services.map((s) => (
+              <Chip key={s.no} label={s.name} showCheck selected={serviceIds.includes(s.no)} onPress={() => toggleService(s.no)} />
+            ))}
+          </View>
+        </Section>
 
-      <SectionHeader title="Yetkiler" />
-      <Card style={{ marginBottom: Spacing.lg, paddingVertical: Spacing.sm }}>
-        <SwitchRow label="Tüm randevuları görebilir" value={permission.appointmentsSee} onChange={(v) => setPermission((p) => ({ ...p, appointmentsSee: v }))} />
-        <SwitchRow label="Müşteri ekleyebilir" value={permission.addedCustomer} onChange={(v) => setPermission((p) => ({ ...p, addedCustomer: v }))} />
-        <SwitchRow label="Kazanç ve kasayı görebilir" value={permission.gainSee} onChange={(v) => setPermission((p) => ({ ...p, gainSee: v }))} />
-      </Card>
+        <Section title="Komisyon">
+          <TextField label="Komisyon oranı (%)" value={form.commissionRate} onChangeText={set('commissionRate')} keyboardType="decimal-pad" placeholder="0" />
+          <AppText variant="caption" color={colors.textMuted}>
+            Çalışanın tamamladığı her randevunun ücretinden alacağı pay. Kasa sekmesinde toplamı görürsünüz.
+          </AppText>
+        </Section>
+
+        <Section title="Yetkiler">
+          <ListGroup>
+            <SwitchRow title="Tüm randevuları görebilir" value={permission.appointmentsSee} onChange={(v) => setPermission((p) => ({ ...p, appointmentsSee: v }))} />
+            <SwitchRow title="Müşteri ekleyebilir" value={permission.addedCustomer} onChange={(v) => setPermission((p) => ({ ...p, addedCustomer: v }))} />
+            <SwitchRow title="Kazanç ve kasayı görebilir" value={permission.gainSee} onChange={(v) => setPermission((p) => ({ ...p, gainSee: v }))} />
+          </ListGroup>
+        </Section>
+      </View>
 
       <TextField label="Not" value={form.notes} onChangeText={set('notes')} multiline />
-      <Button title={employeeId ? 'Kaydet' : 'Çalışanı ekle'} onPress={save} loading={saving} />
-      {employeeId ? <Button title="Çalışanı sil" variant="danger" icon="trash-outline" onPress={remove} style={{ marginTop: Spacing.md, marginBottom: Spacing.xl }} /> : null}
-    </Screen>
+
+      {employeeId ? (
+        <View style={styles.timeOff}>
+          <EmployeeTimeOffSection employeeId={employeeId} />
+        </View>
+      ) : (
+        <InfoNote>İzin / dışarıda olduğu saatleri, çalışanı kaydettikten sonra buradan ekleyebilirsiniz.</InfoNote>
+      )}
+      {employeeId ? <Button title="Çalışanı sil" variant="danger" icon={Trash2} onPress={remove} /> : null}
+    </FormScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  sections: { gap: spacing.xl, marginVertical: spacing.xs },
+  timeOff: { gap: spacing.md, marginVertical: spacing.xs },
+});
