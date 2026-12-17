@@ -27,6 +27,9 @@ Development ortamında migration'lar açılışta otomatik uygulanır. Swagger: 
 cd Appointment && dotnet run --project Appointment.API --launch-profile "Appointment.API (SQLite)"
 ```
 
+Veriler `appointment.db` dosyasında durur. Dosya eski bir sürümdense API açılışta eksik tablo, sütun ve dizinleri ekler;
+önce aynı klasöre `appointment.yedek-<tarih>.db` adıyla yedek alır. Türü değişen sütunlar dönüştürülmez, günlükte uyarı olarak görünür.
+
 ### Testler
 
 ```bash

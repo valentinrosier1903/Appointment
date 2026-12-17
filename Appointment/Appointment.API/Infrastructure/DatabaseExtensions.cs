@@ -26,7 +26,7 @@ namespace Appointment.API.Infrastructure
             return services;
         }
 
-        /// <summary>Database:MigrateOnStartup true ise SQL Server migration'larını uygular (Sqlite'ta şemayı oluşturur).</summary>
+        /// <summary>Database:MigrateOnStartup true ise SQL Server migration'larını uygular (Sqlite'ta şemayı oluşturur, eski dosyadaki eksikleri tamamlar).</summary>
         public static async Task InitializeDatabaseAsync(this WebApplication app)
         {
             if (!app.Configuration.GetValue("Database:MigrateOnStartup", false)) return;
@@ -35,8 +35,8 @@ namespace Appointment.API.Infrastructure
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             if (db.Database.IsSqlServer())
                 await db.Database.MigrateAsync();
-            else
-                await db.Database.EnsureCreatedAsync();
+            else if (!await db.Database.EnsureCreatedAsync())
+                await SqliteSchemaUpdater.UpdateAsync(db, app.Logger);
         }
     }
 }
