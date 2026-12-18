@@ -5,10 +5,25 @@ namespace Appointment.Service.Interfaces
 {
     public interface IAuthService
     {
+        /// <summary>Kullanıcı hesabı ile işletmesini birlikte oluşturur; işletme modunda döner.</summary>
         Task<AuthUserDto> RegisterBusinessAsync(RegisterBusinessRequest request);
         Task<AuthUserDto> RegisterCustomerAsync(RegisterCustomerRequest request);
+
+        /// <summary>Tek giriş. Açılan mod: işletmesi varsa işletme, yoksa çalıştığı ilk işletme, yoksa müşteri.</summary>
         Task<AuthUserDto> LoginAsync(LoginRequest request);
-        Task ChangePasswordAsync(string role, int userId, ChangePasswordRequest request);
+        Task ChangePasswordAsync(int accountId, ChangePasswordRequest request);
+
+        /// <summary>İşletmesi olmayan kullanıcının hesabına işletme açar; işletme modunda döner.</summary>
+        Task<AuthUserDto> OpenBusinessAsync(int accountId, OpenBusinessRequest request);
+
+        /// <summary>Hesabın modlarından birine geçer. id verilmezse o roldeki ilk mod.</summary>
+        Task<AuthUserDto> SwitchModeAsync(int accountId, string role, int? id);
+
+        /// <summary>Hesabı istenen modda döner; mod verilmezse ya da hesaba ait değilse varsayılan modda.</summary>
+        Task<AuthUserDto> GetUserAsync(int accountId, string? role = null, int? id = null);
+
+        /// <summary>Token'daki mod hâlâ bu hesaba ait mi (işletme silinmiş, çalışan ekipten çıkarılmış olabilir). Her istekte sorulur.</summary>
+        Task<bool> IsModeValidAsync(int accountId, string role, int id);
 
         /// <summary>
         /// Hesap varsa e-postasına tek kullanımlık şifre sıfırlama kodu gönderir.
@@ -18,17 +33,6 @@ namespace Appointment.Service.Interfaces
 
         /// <summary>Kodu doğrular, şifreyi değiştirir ve kullanıcıyı döner (doğrudan giriş için).</summary>
         Task<AuthUserDto> ResetPasswordAsync(ResetPasswordRequest request);
-
-        /// <summary>
-        /// İşletme → bağlı müşteri profiline (yoksa oluşturur), bağlı müşteri profili → işletmesine geçer.
-        /// </summary>
-        Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId);
-
-        /// <summary>
-        /// İşletmeyi, aynı e-postayla önceden açılmış müşteri hesabına bağlar ve o hesaba geçer.
-        /// E-postalar doğrulanmadığı için müşteri hesabının şifresi istenir.
-        /// </summary>
-        Task<AuthUserDto> LinkCustomerAsync(int businessId, string customerPassword);
 
         /// <summary>Google / Facebook ile giriş.</summary>
         Task<AuthUserDto> ExternalLoginAsync(ExternalLoginRequest request);
@@ -87,15 +91,31 @@ namespace Appointment.Service.Interfaces
 
     public interface IEmployeeAccessService
     {
-        /// <summary>7 gün geçerli tek kullanımlık davet kodu üretir; önceki kod geçersiz olur.</summary>
-        Task<EmployeeInviteDto> InviteAsync(int businessId, int employeeId);
+        /// <summary>
+        /// Çalışan kaydını e-postayla davet eder (7 gün geçerli; öncekinin yerine geçer). O e-postayla hesap varsa
+        /// bildirim gider, yoksa kişi kayıt olduğunda gider; yanıt iki durumda aynıdır. İşletme sahibinin kendi
+        /// e-postası onay beklemeden bağlanır.
+        /// </summary>
+        Task InviteAsync(int businessId, int employeeId, string email);
 
-        /// <summary>Çalışanın girişini, bekleyen davetini ve telefon bildirimlerini kapatır.</summary>
+        /// <summary>E-posta bu işletmenin başka bir çalışan kaydında (bağlı ya da davetli) varsa ConflictException.</summary>
+        Task EnsureCanInviteAsync(int businessId, string email, int? employeeId = null);
+
+        /// <summary>Bekleyen daveti iptal eder ya da hesap bağını kaldırır. Daveti hiç kabul etmemiş kayıt silinir.</summary>
         Task RevokeAsync(int businessId, int employeeId);
-        Task<AuthUserDto> ActivateAsync(ActivateEmployeeRequest request);
 
-        /// <summary>Token geçerliyken erişimi kapatılmış ya da silinmiş çalışan içeri alınmasın diye her istekte sorulur.</summary>
-        Task<bool> IsActiveAsync(int employeeId);
+        /// <summary>Hesabın e-postasına gelmiş, süresi dolmamış davetler.</summary>
+        Task<List<EmployeeInvitationDto>> GetInvitesAsync(int accountId);
+
+        /// <summary>Daveti kabul eder; kişi işletmenin çalışanı olur. Çalışan kaydının No'sunu döner.</summary>
+        Task<int> AcceptInviteAsync(int accountId, int employeeId);
+        Task DeclineInviteAsync(int accountId, int employeeId);
+
+        /// <summary>Çalışan işletmeden ayrılır; kaydı ekipten çıkar, işletmeye bildirilir.</summary>
+        Task LeaveAsync(int employeeId);
+
+        /// <summary>Yeni kayıt olan hesabın e-postasına daha önce gelmiş davetleri bildirim olarak iletir.</summary>
+        Task NotifyPendingInvitesAsync(int accountId);
         Task<EmployeeProfileDto> GetProfileAsync(int employeeId);
 
         /// <summary>Yetki yoksa ForbiddenException; varsa çalışanın işletmesini döner.</summary>

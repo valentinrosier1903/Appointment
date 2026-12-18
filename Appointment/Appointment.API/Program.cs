@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Appointment.API.Infrastructure;
 using Appointment.API.Models;
-using Appointment.Core.Common;
 using Appointment.Service;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -70,12 +69,16 @@ builder.Services
                     context.Token = context.Request.Query["access_token"].FirstOrDefault() ?? context.Token;
                 return Task.CompletedTask;
             },
-            // Erişimi kapatılan ya da silinen çalışan, token'ının süresi dolmadan da içeri alınmaz.
+            // Token'daki mod hesaba hâlâ ait mi: ekipten çıkarılan çalışan ya da silinen işletme, token'ın süresi dolmadan da içeri alınmaz.
+            // Tek hesaba geçişten önce verilmiş (hesap bilgisi olmayan) token'lar da geçersizdir; kullanıcı yeniden giriş yapar.
             OnTokenValidated = async context =>
             {
-                if (context.Principal!.GetRole() != UserRoles.Employee) return;
-                var access = context.HttpContext.RequestServices.GetRequiredService<Appointment.Service.Interfaces.IEmployeeAccessService>();
-                if (!await access.IsActiveAsync(context.Principal!.GetUserId())) context.Fail("Çalışan erişimi kapalı.");
+                var user = context.Principal!;
+                var auth = context.HttpContext.RequestServices.GetRequiredService<Appointment.Service.Interfaces.IAuthService>();
+                if (!int.TryParse(user.FindFirst(ClaimsPrincipalExtensions.AccountClaim)?.Value, out var accountId)
+                    || !int.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id)
+                    || !await auth.IsModeValidAsync(accountId, user.GetRole(), id))
+                    context.Fail("Oturum geçersiz.");
             },
             OnChallenge = async context =>
             {

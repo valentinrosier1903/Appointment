@@ -107,7 +107,7 @@ namespace Appointment.Service.Mappers
             Services = b.BusinessServices.Where(s => !s.IsDeleted)
                 .OrderBy(s => s.Order).ThenBy(s => s.Name).Select(ToDto).ToList(),
             WorkHours = b.WorkHours.OrderBy(w => ((int)w.DayOfWeek + 6) % 7).Select(ToDto).ToList(),
-            Employees = b.Employees.Where(e => !e.IsDeleted).OrderBy(e => e.FirstName).Select(ToSummaryDto).ToList()
+            Employees = b.Employees.Where(e => !e.IsDeleted && e.Status == EmployeeStatus.Active).OrderBy(e => e.FirstName).Select(ToSummaryDto).ToList()
         };
 
         public static EmployeeSummaryDto ToSummaryDto(this Employee e) => new()
@@ -141,8 +141,9 @@ namespace Appointment.Service.Mappers
                 AddedCustomer = e.EmployeePermission.AddedCustomer,
                 AppointmentsManage = e.EmployeePermission.AppointmentsManage
             },
-            Access = e.HasAccess ? EmployeeAccess.Active : e.InviteCodeHash != null ? EmployeeAccess.Invited : EmployeeAccess.None,
-            LoginEmail = e.LoginEmail,
+            Access = e.CustomerId != null ? EmployeeAccess.Active : e.HasInvite ? EmployeeAccess.Invited : EmployeeAccess.None,
+            IsInTeam = e.Status == EmployeeStatus.Active,
+            LoginEmail = e.InviteEmail,
             InviteExpiresAt = e.InviteExpiresAt is { } expires ? DateTime.SpecifyKind(expires, DateTimeKind.Utc) : null
         };
 
@@ -161,7 +162,7 @@ namespace Appointment.Service.Mappers
             e.FirstName = r.FirstName.Trim();
             e.LastName = r.LastName.Trim();
             e.MobileNo = r.MobileNo;
-            e.Email = r.Email;
+            e.Email = string.IsNullOrWhiteSpace(r.Email) ? null : r.Email.Trim();
             e.Phone = r.Phone;
             e.Address = r.Address;
             e.City = r.City;

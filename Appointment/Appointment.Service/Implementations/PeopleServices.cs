@@ -53,13 +53,18 @@ namespace Appointment.Service.Implementations
 
         public async Task<EmployeeDto> CreateEmployeeAsync(int businessId, SaveEmployeeRequest request)
         {
+            // Ekibe onaysız kimse eklenmez: kayıt davetli olarak açılır, kişi kendi hesabıyla onaylayınca ekibe girer.
+            if (string.IsNullOrWhiteSpace(request.Email))
+                throw new BusinessRuleException("Çalışanı davet etmek için e-postası zorunludur.");
             await ValidateServiceIdsAsync(businessId, request.ServiceIds);
+            await _access.EnsureCanInviteAsync(businessId, request.Email);
 
-            var employee = new Employee { BusinessId = businessId };
+            var employee = new Employee { BusinessId = businessId, Status = EmployeeStatus.Invited };
             employee.Apply(request);
             employee.EmployeesServices = request.ServiceIds.Distinct()
                 .Select(id => new EmployeesService { BusinessServiceId = id }).ToList();
             await _employeeRepository.AddAsync(employee);
+            await _access.InviteAsync(businessId, employee.No, request.Email);
             return employee.ToDto();
         }
 
@@ -83,8 +88,8 @@ namespace Appointment.Service.Implementations
         public async Task DeleteEmployeeAsync(int businessId, int employeeId)
         {
             var employee = await GetOwnedAsync(businessId, employeeId);
-            // Girişi ve bildirimleri hemen kapanır; e-postası başka bir işletmede yeniden kullanılabilir.
-            await _access.RevokeAsync(businessId, employeeId);
+            // Hesap bağı kalkar: kişinin çalışan modu hemen kapanır, aynı e-posta yeniden davet edilebilir.
+            employee.ClearAccess();
             await _employeeRepository.DeleteAsync(employee);
         }
 

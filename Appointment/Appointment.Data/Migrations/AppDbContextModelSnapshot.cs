@@ -614,6 +614,9 @@ namespace Appointment.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Email")
                         .HasColumnType("nvarchar(max)");
 
@@ -625,6 +628,10 @@ namespace Appointment.Data.Migrations
                     b.Property<string>("InviteCodeHash")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("InviteEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime?>("InviteExpiresAt")
                         .HasColumnType("datetime2");
@@ -662,17 +669,26 @@ namespace Appointment.Data.Migrations
                     b.Property<string>("Region")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
                     b.HasKey("No");
 
-                    b.HasIndex("BusinessId");
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("InviteCodeHash")
                         .IsUnique()
                         .HasFilter("[InviteCodeHash] IS NOT NULL");
 
+                    b.HasIndex("InviteEmail");
+
                     b.HasIndex("LoginEmail")
                         .IsUnique()
                         .HasFilter("[LoginEmail] IS NOT NULL");
+
+                    b.HasIndex("BusinessId", "CustomerId")
+                        .IsUnique()
+                        .HasFilter("[CustomerId] IS NOT NULL");
 
                     b.ToTable("Employees");
                 });
@@ -1075,6 +1091,11 @@ namespace Appointment.Data.Migrations
                         .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Appointment.Core.Aggregates.Customer.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("Appointment.Core.Aggregates.Employee.EmployeePermission", b =>

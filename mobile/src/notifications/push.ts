@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { api, type AppNotification, type Role } from '@/api';
 
 /** Bildirimin push ile gelen özeti (API: NotificationDispatcher). */
-export type NotificationTarget = Pick<AppNotification, 'type' | 'appointmentId' | 'businessId'> & { no?: number; role: Role };
+export type NotificationTarget = Pick<AppNotification, 'type' | 'appointmentId' | 'businessId'> & { no?: number; role: Role; userId?: number };
 
 /**
  * ready: uygulama kapalıyken de bildirim gelir. denied: kullanıcı izin vermedi.

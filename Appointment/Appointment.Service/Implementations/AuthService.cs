@@ -11,6 +11,10 @@ using Microsoft.Extensions.Options;
 
 namespace Appointment.Service.Implementations
 {
+    /// <summary>
+    /// Tek hesap, tek giriş. Herkes önce kullanıcıdır (Customer); işletme sahipliği ve çalışanlık
+    /// bu hesabın "modlarıdır". Giriş bilgileri yalnızca hesapta tutulur.
+    /// </summary>
     public class AuthService : IAuthService
     {
         private readonly IRepository<Business> _businesses;
@@ -25,7 +29,6 @@ namespace Appointment.Service.Implementations
         private readonly TimeProvider _timeProvider;
         private readonly ExternalAuthOptions _externalAuth;
 
-        private const string InvalidRole = "Rol 'Business', 'Customer' veya 'Employee' olmalıdır.";
         private const int ResetCodeMinutes = 15;
         private const int ResetCodeMaxAttempts = 5;
         private static readonly TimeSpan ResetResendInterval = TimeSpan.FromSeconds(60);
@@ -59,27 +62,70 @@ namespace Appointment.Service.Implementations
         public async Task<AuthUserDto> RegisterBusinessAsync(RegisterBusinessRequest request)
         {
             var mail = NormalizeEmail(request.Mail);
-            if (await _businesses.Query().IgnoreQueryFilters().AnyAsync(b => b.Mail == mail))
-                throw new ConflictException("Bu e-posta ile kayıtlı bir işletme zaten var.");
-            if (!await _sectors.AnyAsync(s => s.No == request.BusinessSectorId))
-                throw new BusinessRuleException("Geçersiz sektör.");
+            if (await _customers.AnyAsync(c => c.Email == mail))
+                throw new ConflictException("Bu e-posta ile kayıtlı bir hesap zaten var. Giriş yapıp profilinizden işletme hesabı açabilirsiniz.");
+            await EnsureBusinessMailFreeAsync(mail);
+            await EnsureSectorAsync(request.BusinessSectorId);
             var (city, _) = _locations.Resolve(request.City, null);
 
+            var account = new Customer
+            {
+                Name = request.AuthorisedName.Trim(),
+                Email = mail,
+                PhoneCountryCode = PhoneNumbers.NormalizeCountryCode(request.PhoneCountryCode),
+                MobileNo = request.PhoneNumber.Trim(),
+                PasswordHash = PasswordService.Hash(request.Password)
+            };
+            await _customers.AddAsync(account);
+            await AddBusinessAsync(account, request.Name, request.BusinessSectorId, account.PhoneCountryCode, account.MobileNo, city);
+            return await GetUserAsync(account.No);
+        }
+
+        public async Task<AuthUserDto> OpenBusinessAsync(int accountId, OpenBusinessRequest request)
+        {
+            var account = await GetAccountAsync(accountId);
+            if (account.LinkedBusinessId != null && await _businesses.AnyAsync(b => b.No == account.LinkedBusinessId))
+                throw new ConflictException("Hesabınıza bağlı bir işletme zaten var.");
+            await EnsureBusinessMailFreeAsync(account.Email);
+            await EnsureSectorAsync(request.BusinessSectorId);
+            var (city, _) = _locations.Resolve(request.City, null);
+
+            await AddBusinessAsync(account, request.Name, request.BusinessSectorId,
+                PhoneNumbers.NormalizeCountryCode(request.PhoneCountryCode), request.PhoneNumber.Trim(), city);
+            return await GetUserAsync(account.No, UserRoles.Business);
+        }
+
+        private async Task AddBusinessAsync(Customer account, string name, int sectorId, string countryCode, string phone, string? city)
+        {
             var business = new Business
             {
-                Name = request.Name.Trim(),
-                BusinessSectorId = request.BusinessSectorId,
-                Mail = mail,
-                PhoneCountryCode = PhoneNumbers.NormalizeCountryCode(request.PhoneCountryCode),
-                PhoneNumber = request.PhoneNumber.Trim(),
-                AuthorisedName = request.AuthorisedName.Trim(),
-                PasswordHash = PasswordService.Hash(request.Password),
+                Name = name.Trim(),
+                BusinessSectorId = sectorId,
+                Mail = account.Email,
+                PhoneCountryCode = countryCode,
+                PhoneNumber = phone,
+                AuthorisedName = account.Name,
+                // İşletmenin ayrı şifresi yoktur; sütun eski veritabanlarında zorunlu olduğu için hesabın hash'i yazılır.
+                PasswordHash = account.PasswordHash,
                 BusinessInfo = new BusinessInfo { City = city },
                 WorkHours = DefaultWorkHours()
             };
             await _businesses.AddAsync(business);
+            account.LinkedBusinessId = business.No;
+            await _customers.UpdateAsync(account);
+        }
 
-            return ToUser(business);
+        private async Task EnsureBusinessMailFreeAsync(string mail)
+        {
+            // Silinmiş işletmeler de sayılır: e-posta sütunu onlar dahil tekildir.
+            if (await _businesses.Query().IgnoreQueryFilters().AnyAsync(b => b.Mail == mail))
+                throw new ConflictException("Bu e-posta ile kayıtlı bir işletme zaten var.");
+        }
+
+        private async Task EnsureSectorAsync(int sectorId)
+        {
+            if (!await _sectors.AnyAsync(s => s.No == sectorId))
+                throw new BusinessRuleException("Geçersiz sektör.");
         }
 
         public async Task<AuthUserDto> RegisterCustomerAsync(RegisterCustomerRequest request)
@@ -97,83 +143,92 @@ namespace Appointment.Service.Implementations
                 PasswordHash = PasswordService.Hash(request.Password)
             };
             await _customers.AddAsync(customer);
-
-            return ToUser(customer);
+            return await GetUserAsync(customer.No);
         }
 
         public async Task<AuthUserDto> LoginAsync(LoginRequest request)
         {
             var email = NormalizeEmail(request.Email);
-
-            if (string.Equals(request.Role, UserRoles.Business, StringComparison.OrdinalIgnoreCase))
-            {
-                var business = await _businesses.Query().FirstOrDefaultAsync(b => b.Mail == email);
-                if (business == null || !PasswordService.Verify(business.PasswordHash, request.Password))
-                    throw new InvalidCredentialsException();
-                return ToUser(business);
-            }
-
-            if (string.Equals(request.Role, UserRoles.Customer, StringComparison.OrdinalIgnoreCase))
-            {
-                var customer = await _customers.Query().FirstOrDefaultAsync(c => c.Email == email);
-                if (customer == null || !PasswordService.Verify(customer.PasswordHash, request.Password))
-                    throw new InvalidCredentialsException();
-                return ToUser(customer);
-            }
-
-            if (string.Equals(request.Role, UserRoles.Employee, StringComparison.OrdinalIgnoreCase))
-            {
-                var employee = await FindEmployeeAsync(email);
-                if (employee?.PasswordHash == null || !PasswordService.Verify(employee.PasswordHash, request.Password))
-                    throw new InvalidCredentialsException();
-                return EmployeeAccessService.ToUser(employee);
-            }
-
-            throw new BusinessRuleException(InvalidRole);
+            var account = await _customers.Query().AsNoTracking().FirstOrDefaultAsync(c => c.Email == email);
+            if (account == null || !PasswordService.Verify(account.PasswordHash, request.Password))
+                throw new InvalidCredentialsException();
+            return await GetUserAsync(account.No);
         }
 
-        public async Task ChangePasswordAsync(string role, int userId, ChangePasswordRequest request)
+        public async Task<AuthUserDto> SwitchModeAsync(int accountId, string role, int? id)
         {
-            if (role == UserRoles.Business)
-            {
-                var business = await _businesses.GetByIdAsync(userId) ?? throw new NotFoundException("İşletme bulunamadı.");
-                if (!PasswordService.Verify(business.PasswordHash, request.CurrentPassword))
-                    throw new BusinessRuleException("Mevcut şifre hatalı.");
-                await SetPasswordAsync(business, request.NewPassword);
-                return;
-            }
+            var user = await GetUserAsync(accountId, role, id);
+            if (!string.Equals(user.Role, role, StringComparison.OrdinalIgnoreCase) || (id != null && user.Id != id))
+                throw new BusinessRuleException("Bu mod hesabınızda yok.");
+            return user;
+        }
 
-            if (role == UserRoles.Employee)
-            {
-                var employee = await _employees.GetByIdAsync(userId) ?? throw new NotFoundException("Çalışan bulunamadı.");
-                if (employee.PasswordHash == null || !PasswordService.Verify(employee.PasswordHash, request.CurrentPassword))
-                    throw new BusinessRuleException("Mevcut şifre hatalı.");
-                await SetPasswordAsync(employee, request.NewPassword);
-                return;
-            }
+        public async Task<AuthUserDto> GetUserAsync(int accountId, string? role = null, int? id = null)
+        {
+            var account = await _customers.Query().AsNoTracking().FirstOrDefaultAsync(c => c.No == accountId)
+                ?? throw new NotFoundException("Kullanıcı bulunamadı.");
 
-            var customer = await _customers.GetByIdAsync(userId) ?? throw new NotFoundException("Kullanıcı bulunamadı.");
-            if (!PasswordService.Verify(customer.PasswordHash, request.CurrentPassword))
+            // Sıra varsayılan modu da belirler: işletmesi → çalıştığı işletmeler → müşteri.
+            var modes = new List<AuthModeDto>();
+            if (account.LinkedBusinessId != null)
+            {
+                var business = await _businesses.Query().AsNoTracking()
+                    .Where(b => b.No == account.LinkedBusinessId).Select(b => new { b.No, b.Name }).FirstOrDefaultAsync();
+                if (business != null) modes.Add(new AuthModeDto { Role = UserRoles.Business, Id = business.No, Name = business.Name });
+            }
+            var memberships = await (
+                from e in _employees.Query().AsNoTracking()
+                join b in _businesses.Query() on e.BusinessId equals b.No
+                where e.CustomerId == accountId && e.Status == EmployeeStatus.Active
+                orderby e.No
+                select new { e.No, b.Name }).ToListAsync();
+            modes.AddRange(memberships.Select(m => new AuthModeDto { Role = UserRoles.Employee, Id = m.No, Name = m.Name }));
+            modes.Add(new AuthModeDto { Role = UserRoles.Customer, Id = account.No, Name = account.Name });
+
+            var mode = (role == null ? null : modes.FirstOrDefault(m =>
+                           string.Equals(m.Role, role, StringComparison.OrdinalIgnoreCase) && (id == null || m.Id == id)))
+                       ?? modes[0];
+            return new AuthUserDto
+            {
+                AccountId = account.No,
+                Id = mode.Id,
+                Role = mode.Role,
+                // İşletme modunda işletmenin, diğerlerinde kişinin adı.
+                Name = mode.Role == UserRoles.Business ? mode.Name : account.Name,
+                Email = account.Email,
+                Modes = modes
+            };
+        }
+
+        public async Task<bool> IsModeValidAsync(int accountId, string role, int id) => role switch
+        {
+            UserRoles.Customer => id == accountId && await _customers.AnyAsync(c => c.No == accountId),
+            UserRoles.Business => await _customers.AnyAsync(c => c.No == accountId && c.LinkedBusinessId == id)
+                                  && await _businesses.AnyAsync(b => b.No == id),
+            UserRoles.Employee => await _employees.Query().AnyAsync(e =>
+                e.No == id && e.CustomerId == accountId && e.Status == EmployeeStatus.Active
+                && _businesses.Query().Any(b => b.No == e.BusinessId)),
+            _ => false
+        };
+
+        public async Task ChangePasswordAsync(int accountId, ChangePasswordRequest request)
+        {
+            var account = await GetAccountAsync(accountId);
+            if (!PasswordService.Verify(account.PasswordHash, request.CurrentPassword))
                 throw new BusinessRuleException("Mevcut şifre hatalı.");
-            await SetPasswordAsync(customer, request.NewPassword);
+            account.PasswordHash = PasswordService.Hash(request.NewPassword);
+            await _customers.UpdateAsync(account);
         }
 
         public async Task RequestPasswordResetAsync(ForgotPasswordRequest request)
         {
-            var role = ResolveRole(request.Role);
             var email = NormalizeEmail(request.Email);
-
-            int? userId = role switch
-            {
-                UserRoles.Business => (await _businesses.Query().AsNoTracking().FirstOrDefaultAsync(b => b.Mail == email))?.No,
-                UserRoles.Employee => (await FindEmployeeAsync(email))?.No,
-                _ => (await _customers.Query().AsNoTracking().FirstOrDefaultAsync(c => c.Email == email))?.No
-            };
+            var userId = (await _customers.Query().AsNoTracking().FirstOrDefaultAsync(c => c.Email == email))?.No;
             // Hesap yoksa da aynı yanıt döner; aksi hâlde kayıtlı e-postalar bu uçtan öğrenilebilirdi.
             if (userId == null) return;
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
-            var existing = await _resetCodes.Query().Where(c => c.Role == role && c.UserId == userId).ToListAsync();
+            var existing = await ResetCodes(userId.Value).ToListAsync();
             // Art arda isteklerle e-posta kutusu doldurulmasın.
             if (existing.Any(c => c.CreatedAt > now - ResetResendInterval)) return;
             _resetCodes.RemoveRange(existing);
@@ -181,7 +236,7 @@ namespace Appointment.Service.Implementations
             var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
             await _resetCodes.AddAsync(new PasswordResetCode
             {
-                Role = role,
+                Role = UserRoles.Customer,
                 UserId = userId.Value,
                 CodeHash = PasswordService.Hash(code),
                 CreatedAt = now,
@@ -197,19 +252,12 @@ namespace Appointment.Service.Implementations
         {
             // Hesap yok / kod yok / kod yanlış ayrımı yapılmaz: tek mesaj.
             const string invalid = "Kod hatalı veya süresi dolmuş. Lütfen yeni bir kod isteyin.";
-            var role = ResolveRole(request.Role);
             var email = NormalizeEmail(request.Email);
-
-            var business = role == UserRoles.Business ? await _businesses.Query().FirstOrDefaultAsync(b => b.Mail == email) : null;
-            var customer = role == UserRoles.Customer ? await _customers.Query().FirstOrDefaultAsync(c => c.Email == email) : null;
-            var employee = role == UserRoles.Employee ? await FindEmployeeAsync(email) : null;
-            var userId = business?.No ?? customer?.No ?? employee?.No ?? throw new BusinessRuleException(invalid);
+            var account = await _customers.Query().FirstOrDefaultAsync(c => c.Email == email)
+                ?? throw new BusinessRuleException(invalid);
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
-            var entry = await _resetCodes.Query()
-                .Where(c => c.Role == role && c.UserId == userId)
-                .OrderByDescending(c => c.No)
-                .FirstOrDefaultAsync();
+            var entry = await ResetCodes(account.No).OrderByDescending(c => c.No).FirstOrDefaultAsync();
             if (entry == null || entry.ExpiresAt <= now || entry.FailedAttempts >= ResetCodeMaxAttempts)
                 throw new BusinessRuleException(invalid);
 
@@ -222,121 +270,13 @@ namespace Appointment.Service.Implementations
             }
 
             await _resetCodes.DeleteAsync(entry);
-            if (business != null)
-            {
-                await SetPasswordAsync(business, request.NewPassword);
-                return ToUser(business);
-            }
-            if (employee != null)
-            {
-                await SetPasswordAsync(employee, request.NewPassword);
-                return EmployeeAccessService.ToUser(employee);
-            }
-            await SetPasswordAsync(customer!, request.NewPassword);
-            return ToUser(customer!);
+            account.PasswordHash = PasswordService.Hash(request.NewPassword);
+            await _customers.UpdateAsync(account);
+            return await GetUserAsync(account.No);
         }
 
-        private async Task SetPasswordAsync(Employee employee, string newPassword)
-        {
-            employee.PasswordHash = PasswordService.Hash(newPassword);
-            await _employees.UpdateAsync(employee);
-        }
-
-        /// <summary>Erişimi açık ve işletmesi silinmemiş çalışan.</summary>
-        private Task<Employee?> FindEmployeeAsync(string email) =>
-            _employees.Query().FirstOrDefaultAsync(e => e.LoginEmail == email && _businesses.Query().Any(b => b.No == e.BusinessId));
-
-        /// <summary>İşletme şifresini ve varsa bağlı müşteri profilinin şifresini birlikte değiştirir.</summary>
-        private async Task SetPasswordAsync(Business business, string newPassword)
-        {
-            business.PasswordHash = PasswordService.Hash(newPassword);
-            await _businesses.UpdateAsync(business);
-            var profile = await _customers.Query().FirstOrDefaultAsync(c => c.LinkedBusinessId == business.No);
-            if (profile != null)
-            {
-                profile.PasswordHash = business.PasswordHash;
-                await _customers.UpdateAsync(profile);
-            }
-        }
-
-        /// <summary>Müşteri şifresini ve bir işletmenin müşteri profiliyse o işletmenin şifresini birlikte değiştirir.</summary>
-        private async Task SetPasswordAsync(Customer customer, string newPassword)
-        {
-            customer.PasswordHash = PasswordService.Hash(newPassword);
-            await _customers.UpdateAsync(customer);
-            if (customer.LinkedBusinessId == null) return;
-            var linked = await _businesses.GetByIdAsync(customer.LinkedBusinessId.Value);
-            if (linked != null)
-            {
-                linked.PasswordHash = customer.PasswordHash;
-                await _businesses.UpdateAsync(linked);
-            }
-        }
-
-        private static string ResolveRole(string role) =>
-            string.Equals(role, UserRoles.Business, StringComparison.OrdinalIgnoreCase) ? UserRoles.Business
-            : string.Equals(role, UserRoles.Customer, StringComparison.OrdinalIgnoreCase) ? UserRoles.Customer
-            : string.Equals(role, UserRoles.Employee, StringComparison.OrdinalIgnoreCase) ? UserRoles.Employee
-            : throw new BusinessRuleException(InvalidRole);
-
-        public async Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId)
-        {
-            // Çalışan No'su müşteri No'suyla karışmasın: aşağıda yalnızca işletme ve müşteri ele alınır.
-            if (currentRole == UserRoles.Employee)
-                throw new BusinessRuleException("Çalışan hesabı başka bir moda geçemez.");
-
-            if (currentRole == UserRoles.Business)
-            {
-                var business = await _businesses.GetByIdAsync(userId) ?? throw new NotFoundException("İşletme bulunamadı.");
-                var profile = await _customers.Query().FirstOrDefaultAsync(c => c.LinkedBusinessId == business.No);
-                if (profile == null)
-                {
-                    // E-postalar doğrulanmadığı için aynı e-postalı bağımsız bir müşteri hesabı otomatik bağlanmaz;
-                    // uygulama 409'da şifre isteyip LinkCustomerAsync'i çağırır.
-                    if (await _customers.AnyAsync(c => c.Email == business.Mail))
-                        throw new ConflictException("Bu e-posta ile ayrı bir müşteri hesabı zaten var. Geçiş için o hesabın şifresiyle iki hesabı bağlayın.");
-
-                    profile = new Customer
-                    {
-                        Name = business.AuthorisedName,
-                        Email = business.Mail,
-                        PhoneCountryCode = business.PhoneCountryCode,
-                        MobileNo = business.PhoneNumber,
-                        // İşletme şifresiyle aynı hash: müşteri girişinden de aynı şifreyle girilebilir.
-                        PasswordHash = business.PasswordHash,
-                        LinkedBusinessId = business.No
-                    };
-                    await _customers.AddAsync(profile);
-                }
-                return ToUser(profile);
-            }
-
-            var customer = await _customers.GetByIdAsync(userId) ?? throw new NotFoundException("Kullanıcı bulunamadı.");
-            if (customer.LinkedBusinessId == null)
-                throw new BusinessRuleException("Bu hesaba bağlı bir işletme yok.");
-            var linked = await _businesses.GetByIdAsync(customer.LinkedBusinessId.Value)
-                ?? throw new NotFoundException("Bağlı işletme bulunamadı.");
-            return ToUser(linked);
-        }
-
-        public async Task<AuthUserDto> LinkCustomerAsync(int businessId, string customerPassword)
-        {
-            var business = await _businesses.GetByIdAsync(businessId) ?? throw new NotFoundException("İşletme bulunamadı.");
-            if (await _customers.AnyAsync(c => c.LinkedBusinessId == business.No))
-                throw new ConflictException("İşletmenize bağlı bir müşteri hesabı zaten var.");
-
-            var customer = await _customers.Query().FirstOrDefaultAsync(c => c.Email == business.Mail)
-                ?? throw new NotFoundException("Bu e-posta ile kayıtlı bir müşteri hesabı bulunamadı.");
-            // 401 değil 400: uygulama 401'de işletme oturumunu kapatır.
-            if (!PasswordService.Verify(customer.PasswordHash, customerPassword))
-                throw new BusinessRuleException("Müşteri hesabının şifresi hatalı.");
-            if (customer.LinkedBusinessId != null)
-                throw new ConflictException("Bu müşteri hesabı başka bir işletmeye bağlı.");
-
-            customer.LinkedBusinessId = business.No;
-            await _customers.UpdateAsync(customer);
-            return ToUser(customer);
-        }
+        private IQueryable<PasswordResetCode> ResetCodes(int accountId) =>
+            _resetCodes.Query().Where(c => c.Role == UserRoles.Customer && c.UserId == accountId);
 
         public List<ExternalProviderDto> GetExternalProviders() => new()
         {
@@ -352,26 +292,14 @@ namespace Appointment.Service.Implementations
             if (!enabled)
                 throw new NotConfiguredException($"{provider} ile giriş henüz etkin değil.");
 
-            var isBusiness = string.Equals(request.Role, UserRoles.Business, StringComparison.OrdinalIgnoreCase);
-            var role = isBusiness ? UserRoles.Business : UserRoles.Customer;
-
             var identity = await _tokenValidator.ValidateAsync(provider, request.Token);
 
             // 1) Bu sosyal hesap daha önce bağlandıysa doğrudan o kullanıcıyla giriş.
             var link = await _externalLogins.Query()
-                .FirstOrDefaultAsync(l => l.Provider == provider && l.ProviderKey == identity.ProviderKey && l.Role == role);
+                .FirstOrDefaultAsync(l => l.Provider == provider && l.ProviderKey == identity.ProviderKey && l.Role == UserRoles.Customer);
             if (link != null)
             {
-                if (isBusiness)
-                {
-                    var linkedBusiness = await _businesses.GetByIdAsync(link.UserId);
-                    if (linkedBusiness != null) return ToUser(linkedBusiness);
-                }
-                else
-                {
-                    var linkedCustomer = await _customers.GetByIdAsync(link.UserId);
-                    if (linkedCustomer != null) return ToUser(linkedCustomer);
-                }
+                if (await _customers.AnyAsync(c => c.No == link.UserId)) return await GetUserAsync(link.UserId);
                 // Hesap silinmiş: eski bağı kaldırıp aşağıda yeniden değerlendir.
                 await _externalLogins.DeleteAsync(link);
             }
@@ -380,28 +308,18 @@ namespace Appointment.Service.Implementations
                 throw new BusinessRuleException($"{provider} hesabınızda e-posta adresi paylaşılmadı. E-posta ve şifreyle kayıt olabilirsiniz.");
             var email = NormalizeEmail(identity.Email);
 
-            // 2) Aynı e-postayla kayıtlı hesap varsa yalnızca sağlayıcı e-postayı doğruladıysa bağlanır;
-            //    aksi hâlde başkasının e-postasını taşıyan bir sosyal hesap o hesaba girebilirdi.
-            const string existsMessage = "Bu e-posta ile kayıtlı bir hesap var. Lütfen e-posta ve şifrenizle giriş yapın.";
-            if (isBusiness)
+            var account = await _customers.Query().FirstOrDefaultAsync(c => c.Email == email);
+            if (account != null)
             {
-                var business = await _businesses.Query().FirstOrDefaultAsync(b => b.Mail == email);
-                if (business == null)
-                    throw new BusinessRuleException("Bu hesapla kayıtlı bir işletme bulunamadı. Önce işletme kaydı oluşturun; ardından aynı e-postalı sosyal hesabınızla giriş yapabilirsiniz.");
-                if (!identity.EmailVerified) throw new ConflictException(existsMessage);
-                await AddLinkAsync(provider, identity, role, business.No, email);
-                return ToUser(business);
-            }
-
-            var customer = await _customers.Query().FirstOrDefaultAsync(c => c.Email == email);
-            if (customer != null)
-            {
-                if (!identity.EmailVerified) throw new ConflictException(existsMessage);
+                // 2) Aynı e-postayla kayıtlı hesap yalnızca sağlayıcı e-postayı doğruladıysa bağlanır;
+                //    aksi hâlde başkasının e-postasını taşıyan bir sosyal hesap o hesaba girebilirdi.
+                if (!identity.EmailVerified)
+                    throw new ConflictException("Bu e-posta ile kayıtlı bir hesap var. Lütfen e-posta ve şifrenizle giriş yapın.");
             }
             else
             {
-                // 3) İlk giriş: müşteri hesabı oluşturulur. Telefon profil ekranından eklenir.
-                customer = new Customer
+                // 3) İlk giriş: hesap oluşturulur. Telefon profil ekranından eklenir.
+                account = new Customer
                 {
                     Name = string.IsNullOrWhiteSpace(identity.Name) ? email.Split('@')[0] : identity.Name.Trim(),
                     Email = email,
@@ -410,20 +328,17 @@ namespace Appointment.Service.Implementations
                     // Tahmin edilemeyen rastgele şifre: bu hesaba yalnızca sosyal girişle girilir.
                     PasswordHash = PasswordService.Hash(Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)))
                 };
-                await _customers.AddAsync(customer);
+                await _customers.AddAsync(account);
             }
-            await AddLinkAsync(provider, identity, role, customer.No, email);
-            return ToUser(customer);
+            await _externalLogins.AddAsync(new ExternalLogin
+            {
+                Provider = provider, ProviderKey = identity.ProviderKey, Role = UserRoles.Customer, UserId = account.No, Email = email
+            });
+            return await GetUserAsync(account.No);
         }
 
-        private Task AddLinkAsync(string provider, ExternalIdentity identity, string role, int userId, string email) =>
-            _externalLogins.AddAsync(new ExternalLogin { Provider = provider, ProviderKey = identity.ProviderKey, Role = role, UserId = userId, Email = email });
-
-        private static AuthUserDto ToUser(Business b) =>
-            new() { Id = b.No, Role = UserRoles.Business, Name = b.Name, Email = b.Mail, CanSwitchRole = true };
-
-        private static AuthUserDto ToUser(Customer c) =>
-            new() { Id = c.No, Role = UserRoles.Customer, Name = c.Name, Email = c.Email, CanSwitchRole = c.LinkedBusinessId != null };
+        private async Task<Customer> GetAccountAsync(int accountId) =>
+            await _customers.GetByIdAsync(accountId) ?? throw new NotFoundException("Kullanıcı bulunamadı.");
 
         private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 

@@ -11,13 +11,32 @@ export interface ServiceResponse<T> {
   errors?: Record<string, string[]>;
 }
 
+/** Hesabın geçebileceği bir mod: müşteri, sahibi olduğu işletme ya da çalıştığı bir işletme. */
+export interface AuthMode {
+  role: Role;
+  /** İşletme No, çalışan kaydı No ya da hesap No. */
+  id: number;
+  /** İşletme ve çalışan modunda işletmenin adı. */
+  name: string;
+}
+
+/** Tek hesap vardır (accountId); role ve id o an açık olan modu gösterir. */
 export interface AuthUser {
+  accountId: number;
   id: number;
   role: Role;
   name: string;
   email: string;
-  /** Diğer role (işletme ↔ müşteri) geçilebilir mi? */
-  canSwitchRole: boolean;
+  modes: AuthMode[];
+}
+
+/** Giriş yapmış kullanıcının hesabına işletme açması. */
+export interface OpenBusinessRequest {
+  name: string;
+  businessSectorId: number;
+  phoneCountryCode?: string;
+  phoneNumber: string;
+  city?: string;
 }
 
 export type ExternalProvider = 'Google' | 'Facebook';
@@ -134,12 +153,16 @@ export interface EmployeePermission {
   appointmentsManage: boolean;
 }
 
-/** Çalışanın uygulamaya giriş durumu. */
+/** Çalışan kaydının bir kullanıcı hesabıyla bağı. None: bağlı değil, Invited: davet yanıt bekliyor, Active: kişi kabul etti. */
 export type EmployeeAccess = 'None' | 'Invited' | 'Active';
 
-/** Kod yalnızca üretildiğinde döner. */
-export interface EmployeeInvite {
-  code: string;
+/** Kullanıcıya gelen, yanıt bekleyen ekip daveti. */
+export interface EmployeeInvitation {
+  /** Kabul / ret bu kimlikle yapılır. */
+  id: number;
+  businessId: number;
+  businessName: string;
+  fullName: string;
   expiresAt: string; // UTC ISO
 }
 
@@ -172,16 +195,21 @@ export interface Employee {
   serviceIds: number[];
   permission: EmployeePermission;
   access: EmployeeAccess;
+  /** false: daveti henüz kabul etmedi; müşterilere görünmez, randevu alamaz. */
+  isInTeam: boolean;
+  /** Bağlı hesabın ya da davet edilen kişinin e-postası. */
   loginEmail?: string;
   inviteExpiresAt?: string; // UTC ISO
 }
 
-export type NotificationType = 'General' | 'AppointmentRequested' | 'AppointmentApproved' | 'AppointmentCancelled' | 'Announcement';
+export type NotificationType = 'General' | 'AppointmentRequested' | 'AppointmentApproved' | 'AppointmentCancelled' | 'Announcement' | 'EmployeeInvite';
 
 export interface AppNotification {
   no: number;
-  /** Alıcının rolü; işletme sahibi müşteri modundayken işletme bildirimi de alabilir. */
+  /** Alıcı mod. Kişi hangi modda olursa olsun hesabının tüm modlarına gelen bildirimleri alır. */
   role: Role;
+  /** Alıcı modun kimliği (işletme No, çalışan kaydı No ya da hesap No). */
+  userId: number;
   type: NotificationType;
   title: string;
   body: string;

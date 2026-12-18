@@ -11,19 +11,32 @@ namespace Appointment.Service.DTOs
         public bool AppointmentsManage { get; set; }
     }
 
-    /// <summary>Çalışanın uygulamaya giriş durumu.</summary>
+    /// <summary>Çalışan kaydının bir kullanıcı hesabıyla bağı.</summary>
     public enum EmployeeAccess
     {
+        /// <summary>Hesaba bağlı değil (tek hesaba geçişten önce eklenmiş kayıt ya da bağı kaldırılmış).</summary>
         None,
-        /// <summary>Davet kodu üretildi, henüz kullanılmadı (süresi dolmuş olabilir).</summary>
+        /// <summary>E-postayla davet edildi, yanıt bekleniyor (süresi dolmuş olabilir).</summary>
         Invited,
+        /// <summary>Kişi daveti kabul etti; kendi hesabıyla çalışan moduna girebilir.</summary>
         Active
     }
 
-    /// <summary>Kod yalnızca üretildiği anda görünür; saklanmaz.</summary>
-    public class EmployeeInviteDto
+    public class InviteEmployeeRequest
     {
-        public string Code { get; set; } = string.Empty;
+        [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(200)]
+        public string Email { get; set; } = string.Empty;
+    }
+
+    /// <summary>Kullanıcıya gelen, yanıt bekleyen ekip daveti.</summary>
+    public class EmployeeInvitationDto
+    {
+        /// <summary>Davet edilen çalışan kaydının No'su; kabul/ret bu kimlikle yapılır.</summary>
+        public int Id { get; set; }
+        public int BusinessId { get; set; }
+        public string BusinessName { get; set; } = string.Empty;
+        /// <summary>İşletmenin kayda yazdığı ad.</summary>
+        public string FullName { get; set; } = string.Empty;
         /// <summary>UTC.</summary>
         public DateTime ExpiresAt { get; set; }
     }
@@ -68,6 +81,9 @@ namespace Appointment.Service.DTOs
         public List<int> ServiceIds { get; set; } = new();
         public EmployeePermissionDto Permission { get; set; } = new();
         public EmployeeAccess Access { get; set; }
+        /// <summary>false ise kişi daveti henüz kabul etmedi: müşterilere görünmez, randevu alamaz.</summary>
+        public bool IsInTeam { get; set; }
+        /// <summary>Bağlı hesabın ya da davet edilen kişinin e-postası.</summary>
         public string? LoginEmail { get; set; }
         /// <summary>UTC.</summary>
         public DateTime? InviteExpiresAt { get; set; }

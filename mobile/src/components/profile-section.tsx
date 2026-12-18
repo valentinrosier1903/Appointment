@@ -4,7 +4,7 @@ import { KeyRound, LogOut } from 'lucide-react-native';
 import { useAuth } from '@/auth/auth-context';
 import { confirm, ListGroup, ListRow, Section } from './ui';
 
-/** Şifre değiştirme ve çıkış — her iki rolde ortak. */
+/** Şifre değiştirme ve çıkış. Şifre hesaba aittir; tüm modlarda aynıdır. */
 export function AccountSection() {
   const { logout } = useAuth();
   return (

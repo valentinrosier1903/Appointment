@@ -75,10 +75,10 @@ namespace Appointment.API.Infrastructure
         {
             var byUser = deliveries.ToLookup(d => d.UserId, d => d.Notification);
             var messages = new List<PushMessage>();
-            foreach (var device in await devices.GetForAsync(role, byUser.Select(g => g.Key).ToList()))
+            foreach (var target in await devices.GetForAsync(role, byUser.Select(g => g.Key).ToList()))
             {
-                messages.AddRange(byUser[device.UserIdFor(role)!.Value].Select(n => new PushMessage(device.Token, n.Title, n.Body,
-                    new { no = n.No, role = n.Role, type = n.Type.ToString(), appointmentId = n.AppointmentId, businessId = n.BusinessId })));
+                messages.AddRange(byUser[target.UserId].Select(n => new PushMessage(target.Token, n.Title, n.Body,
+                    new { no = n.No, role = n.Role, userId = n.UserId, type = n.Type.ToString(), appointmentId = n.AppointmentId, businessId = n.BusinessId })));
             }
             return messages;
         }

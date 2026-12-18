@@ -90,7 +90,7 @@ namespace Appointment.Service.Implementations
             // Hizmeti verebilecek çalışanlar. null => işletmenin hiç çalışanı yok (tek kapasite).
             var employees = await _employeeRepository.Query().AsNoTracking()
                 .Include(e => e.EmployeesServices)
-                .Where(e => e.BusinessId == businessId)
+                .Where(e => e.BusinessId == businessId && e.Status == EmployeeStatus.Active)
                 .ToListAsync();
 
             List<int>? candidates = null;

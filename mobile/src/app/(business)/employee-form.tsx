@@ -43,6 +43,8 @@ export default function EmployeeFormScreen() {
 
   async function save() {
     if (!form.firstName.trim()) return setError('Ad zorunludur.');
+    // Ekibe onaysız kimse eklenmez: yeni çalışan e-postasıyla davet edilir.
+    if (!employeeId && !/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError('Çalışanı davet etmek için geçerli bir e-posta giriniz.');
     const commissionRate = Number(form.commissionRate.replace(',', '.') || '0');
     if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) return setError('Komisyon oranı 0 ile 100 arasında olmalıdır.');
     setSaving(true);
@@ -62,10 +64,11 @@ export default function EmployeeFormScreen() {
         await api.myBusiness.updateEmployee(employeeId, body);
         router.back();
       } else {
-        // Yeni çalışanın kartı açık kalır: sıradaki adım davet kodunu göndermek.
+        // Kart açık kalır: davetin durumu görünür, gerekirse yeniden gönderilir.
         const created = await api.myBusiness.createEmployee(body);
         setEmployee(created);
         router.setParams({ id: String(created.no) });
+        if (created.access === 'Invited') notify('Davet gönderildi', `${created.loginEmail} uygulamaya girdiğinde daveti görür. Onayladığında ekibinize katılır.`);
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -86,21 +89,21 @@ export default function EmployeeFormScreen() {
 
   return (
     <FormScreen
-      title={employeeId ? 'Çalışanı düzenle' : 'Yeni çalışan'}
-      submitTitle={employeeId ? 'Kaydet' : 'Çalışanı ekle'}
+      title={employeeId ? 'Çalışanı düzenle' : 'Çalışan davet et'}
+      submitTitle={employeeId ? 'Kaydet' : 'Davet gönder'}
       onSubmit={save}
       saving={saving}
       loading={loading}
       error={error}>
       {employee ? (
-        <EmployeeAccessSection employee={employee} onChange={setEmployee} />
+        <EmployeeAccessSection key={`${employee.no}-${employee.access}`} employee={employee} onChange={setEmployee} onRemoved={() => router.back()} />
       ) : (
-        <InfoNote>Çalışanı ekledikten sonra burada davet kodu oluşturup gönderebilirsiniz.</InfoNote>
+        <InfoNote>Çalışanınızın e-postasını yazın. Uygulamaya o e-postayla giren kişi daveti görür; onayladığında ekibinize katılır. Henüz hesabı yoksa davet 7 gün bekler.</InfoNote>
       )}
       <TextField label="Ad" value={form.firstName} onChangeText={set('firstName')} />
       <TextField label="Soyad" value={form.lastName} onChangeText={set('lastName')} />
       <TextField label="Telefon" value={form.mobileNo} onChangeText={set('mobileNo')} keyboardType="phone-pad" />
-      <TextField label="E-posta" value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" />
+      <TextField label={employeeId ? 'İletişim e-postası' : 'E-posta (davet buraya gider)'} value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" placeholder="ornek@mail.com" />
 
       <View style={styles.sections}>
         <Section title="Verdiği hizmetler">

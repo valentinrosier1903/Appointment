@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { api, type AuthResponse, type ExternalProvider, type AuthUser, type RegisterBusinessRequest, type RegisterCustomerRequest, type Role } from '@/api';
+import { api, type AuthResponse, type ExternalProvider, type AuthUser, type OpenBusinessRequest, type RegisterBusinessRequest, type RegisterCustomerRequest, type Role } from '@/api';
 import { setAuthToken, setUnauthorizedHandler } from '@/api/client';
 import { unregisterPush } from '@/notifications/push';
 import { sessionStorage } from './storage';
@@ -10,20 +10,23 @@ interface AuthState {
   /** API oturum anahtarı; anlık bildirim bağlantısı için. */
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string, role: Role) => Promise<void>;
+  /** Tek giriş: açılacak modu (işletme, çalışan, müşteri) API belirler. */
+  login: (email: string, password: string) => Promise<void>;
   registerCustomer: (body: RegisterCustomerRequest) => Promise<void>;
   registerBusiness: (body: RegisterBusinessRequest) => Promise<void>;
-  /** Davet koduyla çalışan hesabı açar ve giriş yapar. */
-  activateEmployee: (code: string, email: string, password: string) => Promise<void>;
   /** Google id_token / Facebook access_token ile giriş. */
-  externalLogin: (provider: ExternalProvider, token: string, role: Role) => Promise<void>;
+  externalLogin: (provider: ExternalProvider, token: string) => Promise<void>;
   /** E-postadaki kodla yeni şifre belirler ve oturum açar. */
-  resetPassword: (email: string, role: Role, code: string, newPassword: string) => Promise<void>;
+  resetPassword: (email: string, code: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
-  /** İşletme ↔ müşteri modu arasında geçer. */
-  switchRole: () => Promise<void>;
-  /** Aynı e-postalı ayrı müşteri hesabını işletmeye bağlar ve müşteri moduna geçer. */
-  linkCustomer: (password: string) => Promise<void>;
+  /** Hesabın başka bir moduna geçer (müşteri, işletmesi, çalıştığı bir işletme). */
+  switchMode: (role: Role, id?: number) => Promise<void>;
+  /** Hesaba işletme açar ve işletme moduna geçer. */
+  openBusiness: (body: OpenBusinessRequest) => Promise<void>;
+  /** Ekip davetini kabul eder ve çalışan moduna geçer. */
+  acceptInvite: (id: number) => Promise<void>;
+  /** İşletmeden ayrılır; hesabın kalan modlarından birine geçer. */
+  leaveBusiness: () => Promise<void>;
   /** Profil adı değiştiğinde başlıklarda güncel görünmesi için. */
   updateUserName: (name: string) => void;
 }
@@ -47,7 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const raw = await sessionStorage.get();
         if (raw) {
           const saved = JSON.parse(raw) as AuthResponse;
-          if (new Date(saved.expiresAt).getTime() > Date.now()) {
+          // Tek hesaba geçişten önce kaydedilmiş oturumlarda mod listesi yoktur; yeniden giriş gerekir.
+          if (new Date(saved.expiresAt).getTime() > Date.now() && Array.isArray(saved.user?.modes)) {
             setAuthToken(saved.token);
             setSession(saved);
           } else {
@@ -72,19 +76,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       token: session?.token ?? null,
       isLoading,
-      login: async (email, password, role) => persist(await api.auth.login(email.trim(), password, role)),
+      login: async (email, password) => persist(await api.auth.login(email.trim(), password)),
       registerCustomer: async (body) => persist(await api.auth.registerCustomer(body)),
       registerBusiness: async (body) => persist(await api.auth.registerBusiness(body)),
-      activateEmployee: async (code, email, password) => persist(await api.auth.activateEmployee(code, email, password)),
-      externalLogin: async (provider, token, role) => persist(await api.auth.externalLogin(provider, token, role)),
-      resetPassword: async (email, role, code, newPassword) =>
-        persist(await api.auth.resetPassword(email.trim(), role, code.trim(), newPassword)),
+      externalLogin: async (provider, token) => persist(await api.auth.externalLogin(provider, token)),
+      resetPassword: async (email, code, newPassword) => persist(await api.auth.resetPassword(email.trim(), code.trim(), newPassword)),
       logout: async () => {
         await unregisterPush();
         await persist(null);
       },
-      switchRole: async () => persist(await api.auth.switchRole()),
-      linkCustomer: async (password) => persist(await api.auth.linkCustomer(password)),
+      switchMode: async (role, id) => persist(await api.auth.switchMode(role, id)),
+      openBusiness: async (body) => persist(await api.auth.openBusiness(body)),
+      acceptInvite: async (id) => persist(await api.account.acceptInvite(id)),
+      leaveBusiness: async () => {
+        if (!session) return;
+        // Ayrılınca çalışan modunun token'ı geçersizleşir; önce kalacak modun token'ı alınır.
+        const next = session.user.modes.find((m) => m.role !== 'Employee' || m.id !== session.user.id)!;
+        const target = await api.auth.switchMode(next.role, next.id);
+        await api.employee.leave();
+        setAuthToken(target.token);
+        await persist(await api.auth.me());
+      },
       updateUserName: (name) => {
         if (!session) return;
         void persist({ ...session, user: { ...session.user, name } });

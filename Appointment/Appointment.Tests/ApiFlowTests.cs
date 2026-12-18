@@ -84,11 +84,11 @@ namespace Appointment.Tests
             Assert.Equal(HttpStatusCode.OK, (await client.PostJson("/api/auth/register/business", register)).StatusCode);
             Assert.Equal(HttpStatusCode.Conflict, (await client.PostJson("/api/auth/register/business", register)).StatusCode);
 
-            var ok = await client.PostJson("/api/auth/login", new { email = mail.ToUpperInvariant(), password = "secret123", role = "Business" });
+            var ok = await client.PostJson("/api/auth/login", new { email = mail.ToUpperInvariant(), password = "secret123" });
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
             Assert.False(string.IsNullOrEmpty((await ok.ReadEnvelope<AuthResponse>()).Data!.Token));
 
-            var bad = await client.PostJson("/api/auth/login", new { email = mail, password = "wrong!!", role = "Business" });
+            var bad = await client.PostJson("/api/auth/login", new { email = mail, password = "wrong!!" });
             Assert.Equal(HttpStatusCode.Unauthorized, bad.StatusCode);
             Assert.False((await bad.ReadEnvelope<object>()).Success);
         }
@@ -185,10 +185,10 @@ namespace Appointment.Tests
             var serviceId = await CreateServiceAsync(business, duration: 30);
             var otherServiceId = await CreateServiceAsync(business, duration: 30);
 
-            Assert.Equal(HttpStatusCode.OK, (await business.PostJson("/api/my-business/employees", new { firstName = "Ali", lastName = "Kaya", serviceIds = new[] { serviceId } })).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await business.PostJson("/api/my-business/employees", new { firstName = "Veli", lastName = "Can", serviceIds = Array.Empty<int>() })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await business.PostEmployee(_factory, new { firstName = "Ali", lastName = "Kaya", serviceIds = new[] { serviceId } })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await business.PostEmployee(_factory, new { firstName = "Veli", lastName = "Can", serviceIds = Array.Empty<int>() })).StatusCode);
             // Yalnızca diğer hizmeti veren çalışan bu hizmet için sayılmamalı
-            Assert.Equal(HttpStatusCode.OK, (await business.PostJson("/api/my-business/employees", new { firstName = "Zeynep", serviceIds = new[] { otherServiceId } })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await business.PostEmployee(_factory, new { firstName = "Zeynep", serviceIds = new[] { otherServiceId } })).StatusCode);
 
             var customer = await RegisterCustomerAsync();
             var body = new { businessId, businessServiceId = serviceId, appointmentDate = Tuesday, startHour = "14:00:00" };

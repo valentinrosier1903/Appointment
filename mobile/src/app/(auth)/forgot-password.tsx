@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Lock, Mail, Store, User, Users } from 'lucide-react-native';
+import { Lock, Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
-import { api, type Role } from '@/api';
+import { api } from '@/api';
 import { useAuth } from '@/auth/auth-context';
-import { AppText, Button, CodeField, ErrorBanner, Screen, ScreenHeader, Segmented, TextField } from '@/components/ui';
+import { AppText, Button, CodeField, ErrorBanner, Screen, ScreenHeader, TextField } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
 import { spacing, useTheme } from '@/theme';
 
@@ -21,8 +21,7 @@ const TITLE: Record<Step, string> = { request: 'Şifremi unuttum', code: 'Kodu g
 export default function ForgotPasswordScreen() {
   const { colors } = useTheme();
   const { resetPassword } = useAuth();
-  const params = useLocalSearchParams<{ role?: string; email?: string }>();
-  const [role, setRole] = useState<Role>(params.role === 'Business' || params.role === 'Employee' ? params.role : 'Customer');
+  const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email ?? '');
   const [step, setStep] = useState<Step>('request');
   const [code, setCode] = useState('');
@@ -36,7 +35,7 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     setError(null);
     try {
-      await api.auth.forgotPassword(email.trim(), role);
+      await api.auth.forgotPassword(email.trim());
       setInfo(`${email.trim()} adresi kayıtlıysa 6 haneli bir kod gönderdik. Kod 15 dakika geçerlidir.`);
       setCode('');
       setStep('code');
@@ -58,7 +57,7 @@ export default function ForgotPasswordScreen() {
     setLoading(true);
     setError(null);
     try {
-      await resetPassword(email, role, code, password);
+      await resetPassword(email, code, password);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -98,15 +97,6 @@ export default function ForgotPasswordScreen() {
 
           {step === 'request' ? (
             <>
-              <Segmented
-                value={role}
-                onChange={setRole}
-                options={[
-                  { value: 'Customer', label: 'Müşteri', icon: User },
-                  { value: 'Business', label: 'İşletme', icon: Store },
-                  { value: 'Employee', label: 'Çalışan', icon: Users },
-                ]}
-              />
               <TextField
                 label="E-posta"
                 icon={Mail}

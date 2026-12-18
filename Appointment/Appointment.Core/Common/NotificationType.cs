@@ -9,6 +9,8 @@ namespace Appointment.Core.Common
         AppointmentApproved = 2,
         AppointmentCancelled = 3,
         /// <summary>İşletmenin müşterilerine gönderdiği toplu duyuru.</summary>
-        Announcement = 4
+        Announcement = 4,
+        /// <summary>Bir işletme kullanıcıyı ekibine davet etti; kullanıcı Davetler ekranında yanıtlar.</summary>
+        EmployeeInvite = 5
     }
 }

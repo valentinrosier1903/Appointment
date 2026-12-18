@@ -1,19 +1,17 @@
 import { Link } from 'expo-router';
-import { CalendarCheck, Lock, Mail, Store, User, Users } from 'lucide-react-native';
+import { CalendarCheck, Lock, Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
-import type { Role } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { SocialButtons } from '@/components/social-buttons';
-import { AppText, Button, ErrorBanner, Icon, Screen, Segmented, TextField } from '@/components/ui';
+import { AppText, Button, ErrorBanner, Icon, Screen, TextField } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
 import { radius, spacing, useTheme } from '@/theme';
 
 export default function LoginScreen() {
   const { colors } = useTheme();
   const { login } = useAuth();
-  const [role, setRole] = useState<Role>('Customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +25,7 @@ export default function LoginScreen() {
     setLoading(true);
     setError(null);
     try {
-      await login(email, password, role);
+      await login(email, password);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -49,18 +47,8 @@ export default function LoginScreen() {
           <AppText variant="display" accessibilityRole="header">
             Tekrar hoş geldiniz
           </AppText>
-          <AppText color={colors.textMuted}>Randevularınızı yönetmek için giriş yapın.</AppText>
+          <AppText color={colors.textMuted}>Tek hesapla giriş yapın: müşteri, işletme ve çalışan ekranlarınız aynı hesaptadır.</AppText>
         </View>
-
-        <Segmented
-          value={role}
-          onChange={setRole}
-          options={[
-            { value: 'Customer', label: 'Müşteri', icon: User },
-            { value: 'Business', label: 'İşletme', icon: Store },
-            { value: 'Employee', label: 'Çalışan', icon: Users },
-          ]}
-        />
 
         {error ? <ErrorBanner message={error} /> : null}
 
@@ -85,7 +73,7 @@ export default function LoginScreen() {
           onSubmitEditing={submit}
         />
 
-        <Link href={{ pathname: '/forgot-password', params: { role, email: email.trim() } }} style={styles.forgot}>
+        <Link href={{ pathname: '/forgot-password', params: { email: email.trim() } }} style={styles.forgot}>
           <AppText variant="buttonSm" color={colors.accent}>
             Şifremi unuttum
           </AppText>
@@ -93,29 +81,16 @@ export default function LoginScreen() {
 
         <Button title="Giriş yap" onPress={submit} loading={loading} />
 
-        {role === 'Employee' ? (
-          <Link href="/employee-invite" style={styles.register}>
-            <AppText color={colors.textMuted}>
-              İlk girişiniz mi?{' '}
-              <AppText variant="cardTitle" color={colors.accent}>
-                Davet kodum var
-              </AppText>
-            </AppText>
-          </Link>
-        ) : (
-          <>
-            <SocialButtons role={role} verb="giriş yap" />
+        <SocialButtons verb="giriş yap" />
 
-            <Link href={{ pathname: '/register', params: { role } }} style={styles.register}>
-              <AppText color={colors.textMuted}>
-                Hesabınız yok mu?{' '}
-                <AppText variant="cardTitle" color={colors.accent}>
-                  Kayıt olun
-                </AppText>
-              </AppText>
-            </Link>
-          </>
-        )}
+        <Link href="/register" style={styles.register}>
+          <AppText color={colors.textMuted}>
+            Hesabınız yok mu?{' '}
+            <AppText variant="cardTitle" color={colors.accent}>
+              Kayıt olun
+            </AppText>
+          </AppText>
+        </Link>
       </Screen>
     </KeyboardAvoidingView>
   );

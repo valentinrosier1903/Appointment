@@ -117,78 +117,8 @@ namespace Appointment.Tests
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         }
 
-        [Fact]
-        public async Task Business_can_switch_to_customer_mode_and_back()
-        {
-            var (business, auth, mail) = await RegisterBusinessAsync("Geçiş Kuaför");
-            var (_, other, _) = await RegisterBusinessAsync("Diğer Kuaför");
-            Assert.True(auth.User.CanSwitchRole);
-
-            // İşletme → müşteri
-            var toCustomer = await business.PostAsync("/api/auth/switch-role", null);
-            Assert.Equal(HttpStatusCode.OK, toCustomer.StatusCode);
-            var customerAuth = (await toCustomer.ReadEnvelope<AuthResponse>()).Data!;
-            Assert.Equal("Customer", customerAuth.User.Role);
-            Assert.Equal("Elif Kaya", customerAuth.User.Name);
-            Assert.True(customerAuth.User.CanSwitchRole);
-
-            // Müşteri modunda başka işletmeyi favoriye ekleyebilir; işletme paneline erişemez
-            var asCustomer = _factory.CreateClient().WithToken(customerAuth.Token);
-            Assert.Equal(HttpStatusCode.OK, (await asCustomer.PutAsync($"/api/favorites/{other.User.Id}", null)).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await asCustomer.GetAsync("/api/my-business")).StatusCode);
-            var me = (await (await asCustomer.GetAsync("/api/customers/me")).ReadEnvelope<CustomerDto>()).Data!;
-            Assert.Equal(auth.User.Id, me.LinkedBusinessId);
-
-            // İkinci geçiş aynı profili kullanır
-            var again = (await (await business.PostAsync("/api/auth/switch-role", null)).ReadEnvelope<AuthResponse>()).Data!;
-            Assert.Equal(customerAuth.User.Id, again.User.Id);
-
-            // Müşteri → işletme
-            var back = (await (await asCustomer.PostAsync("/api/auth/switch-role", null)).ReadEnvelope<AuthResponse>()).Data!;
-            Assert.Equal("Business", back.User.Role);
-            Assert.Equal(auth.User.Id, back.User.Id);
-
-            // Aynı e-posta ve şifreyle müşteri olarak da giriş yapılabilir
-            var login = await _factory.CreateClient().PostJson("/api/auth/login", new { email = mail, password = "secret123", role = "Customer" });
-            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-
-            // Normal müşteri rol değiştiremez
-            var plain = await RegisterCustomerAsync();
-            Assert.Equal(HttpStatusCode.BadRequest, (await plain.PostAsync("/api/auth/switch-role", null)).StatusCode);
-        }
-
-        [Fact]
-        public async Task Business_links_existing_customer_account_with_its_password()
-        {
-            var (business, auth, mail) = await RegisterBusinessAsync("Bağlantı Kuaför");
-            var register = await _factory.CreateClient().PostJson("/api/auth/register/customer", new
-            {
-                name = "Elif K.", email = mail, phoneCountryCode = "+90", mobileNo = "5321112233", password = "musteri123"
-            });
-            var customerAuth = (await register.ReadEnvelope<AuthResponse>()).Data!;
-            var customer = _factory.CreateClient().WithToken(customerAuth.Token);
-            Assert.False(customerAuth.User.CanSwitchRole);
-
-            // Ayrı hesap varken geçiş olmaz; müşteri hesabının şifresi olmadan bağlanamaz
-            Assert.Equal(HttpStatusCode.Conflict, (await business.PostAsync("/api/auth/switch-role", null)).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest, (await business.PostJson("/api/auth/link-customer", new { password = "secret123" })).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest, (await customer.PostAsync("/api/auth/switch-role", null)).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await customer.PostJson("/api/auth/link-customer", new { password = "musteri123" })).StatusCode);
-
-            var linked = (await (await business.PostJson("/api/auth/link-customer", new { password = "musteri123" })).ReadEnvelope<AuthResponse>()).Data!;
-            Assert.Equal(customerAuth.User.Id, linked.User.Id);
-            Assert.True(linked.User.CanSwitchRole);
-
-            // Artık iki yönde de şifresiz geçilir
-            var toCustomer = (await (await business.PostAsync("/api/auth/switch-role", null)).ReadEnvelope<AuthResponse>()).Data!;
-            Assert.Equal(customerAuth.User.Id, toCustomer.User.Id);
-            var back = (await (await customer.PostAsync("/api/auth/switch-role", null)).ReadEnvelope<AuthResponse>()).Data!;
-            Assert.Equal(auth.User.Id, back.User.Id);
-            Assert.Equal(HttpStatusCode.Conflict, (await business.PostJson("/api/auth/link-customer", new { password = "musteri123" })).StatusCode);
-        }
-
-        private Task<HttpResponseMessage> External(string provider, string token, string role = "Customer") =>
-            _factory.CreateClient().PostJson("/api/auth/external", new { provider, token, role });
+        private Task<HttpResponseMessage> External(string provider, string token) =>
+            _factory.CreateClient().PostJson("/api/auth/external", new { provider, token });
 
         [Fact]
         public async Task External_providers_are_google_and_facebook()
@@ -244,11 +174,8 @@ namespace Appointment.Tests
         }
 
         [Fact]
-        public async Task External_login_for_business_requires_registered_business()
+        public async Task External_login_of_a_business_owner_opens_business_mode()
         {
-            var none = await External("Google", FakeExternalTokenValidator.Token("g-biz-none", "yok-isletme@example.com"), "Business");
-            Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
-
             var client = _factory.CreateClient();
             var business = (await (await client.PostJson("/api/auth/register/business", new
             {
@@ -256,7 +183,7 @@ namespace Appointment.Tests
                 phoneNumber = "2165550000", authorisedName = "Yetkili", password = "secret1"
             })).ReadEnvelope<AuthResponse>()).Data!;
 
-            var linked = (await (await External("Google", FakeExternalTokenValidator.Token("g-biz", "sosyal-salon@example.com"), "Business")).ReadEnvelope<AuthResponse>()).Data!;
+            var linked = (await (await External("Google", FakeExternalTokenValidator.Token("g-biz", "sosyal-salon@example.com"))).ReadEnvelope<AuthResponse>()).Data!;
             Assert.Equal("Business", linked.User.Role);
             Assert.Equal(business.User.Id, linked.User.Id);
         }

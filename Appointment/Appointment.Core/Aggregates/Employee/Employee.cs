@@ -21,23 +21,31 @@ namespace Appointment.Core.Aggregates.Employee
         public decimal CommissionRate { get; set; }
         public bool IsDeleted { get; set; }
 
-        /// <summary>Uygulamaya giriş e-postası; çalışan daveti kabul ederken kendisi belirler. İletişim e-postasından (Email) ayrıdır.</summary>
-        public string? LoginEmail { get; set; }
-        /// <summary>Doluysa çalışan uygulamaya girebilir.</summary>
-        public string? PasswordHash { get; set; }
-        /// <summary>Kullanılmamış davet kodunun hash'i.</summary>
-        public string? InviteCodeHash { get; set; }
-        /// <summary>UTC.</summary>
+        /// <summary>Daveti kabul eden kullanıcı hesabı (Customer.No). Boşsa çalışan uygulamaya giremez.</summary>
+        public int? CustomerId { get; set; }
+        /// <summary>Invited: daveti henüz kabul etmedi; müşterilere görünmez, randevu alamaz.</summary>
+        public EmployeeStatus Status { get; set; }
+        /// <summary>Davet edilen e-posta; kabulden sonra bağlı hesabın e-postası olarak kalır.</summary>
+        public string? InviteEmail { get; set; }
+        /// <summary>Bekleyen davetin son geçerlilik anı (UTC). Kabul edilince boşalır.</summary>
         public DateTime? InviteExpiresAt { get; set; }
 
-        public bool HasAccess => PasswordHash != null;
+        // Tek hesaba geçişten önceki çalışan girişi. Yalnızca eski kayıtları taşımak için durur (AccountUnifier).
+        public string? LoginEmail { get; set; }
+        public string? PasswordHash { get; set; }
+        public string? InviteCodeHash { get; set; }
 
-        /// <summary>Girişi ve bekleyen daveti kaldırır.</summary>
+        /// <summary>Bir kullanıcı hesabına bağlı ve ekipte.</summary>
+        public bool HasAccess => CustomerId != null && Status == EmployeeStatus.Active;
+
+        /// <summary>Yanıt bekleyen bir davet var mı (süresi dolmuş olabilir).</summary>
+        public bool HasInvite => CustomerId == null && InviteEmail != null;
+
+        /// <summary>Hesap bağını ve bekleyen daveti kaldırır.</summary>
         public void ClearAccess()
         {
-            LoginEmail = null;
-            PasswordHash = null;
-            InviteCodeHash = null;
+            CustomerId = null;
+            InviteEmail = null;
             InviteExpiresAt = null;
         }
 
@@ -47,5 +55,12 @@ namespace Appointment.Core.Aggregates.Employee
         public List<EmployeesService> EmployeesServices { get; set; } = new();
 
         public string FullName => $"{FirstName} {LastName}".Trim();
+    }
+
+    public enum EmployeeStatus
+    {
+        Active = 0,
+        /// <summary>E-postayla davet edildi, kişi henüz onaylamadı.</summary>
+        Invited = 1
     }
 }

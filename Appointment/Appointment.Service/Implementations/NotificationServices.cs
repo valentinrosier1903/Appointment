@@ -1,6 +1,7 @@
 using Appointment.Core.Aggregates.Appointment;
 using Appointment.Core.Aggregates.Business;
 using Appointment.Core.Aggregates.Customer;
+using Appointment.Core.Aggregates.Employee;
 using Appointment.Core.Common;
 using Appointment.Data.Repositories;
 using Appointment.Service.DTOs;
@@ -74,6 +75,7 @@ namespace Appointment.Service.Implementations
         {
             No = n.No,
             Role = n.Role,
+            UserId = n.UserId,
             Type = n.Type,
             Title = n.Title,
             Body = n.Body,
@@ -88,30 +90,41 @@ namespace Appointment.Service.Implementations
     {
         private readonly IRepository<PushDevice> _devices;
         private readonly IRepository<Customer> _customers;
+        private readonly IRepository<Business> _businesses;
+        private readonly IRepository<Employee> _employees;
         private readonly TimeProvider _timeProvider;
 
-        public PushDeviceService(IRepository<PushDevice> devices, IRepository<Customer> customers, TimeProvider timeProvider)
+        public PushDeviceService(
+            IRepository<PushDevice> devices,
+            IRepository<Customer> customers,
+            IRepository<Business> businesses,
+            IRepository<Employee> employees,
+            TimeProvider timeProvider)
         {
             _devices = devices;
             _customers = customers;
+            _businesses = businesses;
+            _employees = employees;
             _timeProvider = timeProvider;
         }
 
-        public async Task RegisterAsync(string role, int userId, RegisterDeviceRequest request)
+        public async Task RegisterAsync(int accountId, RegisterDeviceRequest request)
         {
             var existing = await _devices.Query().FirstOrDefaultAsync(d => d.Token == request.Token);
             var device = existing ?? new PushDevice { Token = request.Token };
-            (device.BusinessId, device.CustomerId, device.EmployeeId) = await GetProfilesAsync(role, userId);
+            device.CustomerId = accountId;
+            device.BusinessId = null;
+            device.EmployeeId = null;
             device.Platform = request.Platform;
             device.LastSeenAt = _timeProvider.GetUtcNow().UtcDateTime;
             if (existing is null) await _devices.AddAsync(device);
             else await _devices.UpdateAsync(device);
         }
 
-        public async Task RemoveAsync(string role, int userId, string token)
+        public async Task RemoveAsync(int accountId, string token)
         {
             var device = await _devices.Query().FirstOrDefaultAsync(d => d.Token == token);
-            if (device is null || device.UserIdFor(role) != userId) return;
+            if (device is null || device.CustomerId != accountId) return;
             await _devices.DeleteAsync(device);
         }
 
@@ -122,24 +135,37 @@ namespace Appointment.Service.Implementations
             await _devices.SaveChangesAsync();
         }
 
-        public Task<List<PushDevice>> GetForAsync(string role, IReadOnlyCollection<int> userIds)
+        public async Task<List<PushTarget>> GetForAsync(string role, IReadOnlyCollection<int> userIds)
         {
-            var devices = _devices.Query().AsNoTracking();
-            return (role switch
+            var devices = _devices.Query().AsNoTracking().Where(d => d.CustomerId != null);
+            var targets = role switch
             {
-                UserRoles.Business => devices.Where(d => d.BusinessId != null && userIds.Contains(d.BusinessId.Value)),
-                UserRoles.Employee => devices.Where(d => d.EmployeeId != null && userIds.Contains(d.EmployeeId.Value)),
-                _ => devices.Where(d => d.CustomerId != null && userIds.Contains(d.CustomerId.Value))
-            }).ToListAsync();
+                UserRoles.Business =>
+                    from d in devices
+                    join c in _customers.Query() on d.CustomerId equals c.No
+                    where c.LinkedBusinessId != null && userIds.Contains(c.LinkedBusinessId.Value)
+                    select new { d.Token, UserId = c.LinkedBusinessId!.Value },
+                UserRoles.Employee =>
+                    from d in devices
+                    join e in _employees.Query() on d.CustomerId equals e.CustomerId
+                    where userIds.Contains(e.No) && e.Status == EmployeeStatus.Active
+                    select new { d.Token, UserId = e.No },
+                _ => devices.Where(d => userIds.Contains(d.CustomerId!.Value)).Select(d => new { d.Token, UserId = d.CustomerId!.Value })
+            };
+            return (await targets.ToListAsync()).Select(t => new PushTarget(t.Token, t.UserId)).ToList();
         }
 
-        public async Task<NotificationProfiles> GetProfilesAsync(string role, int userId)
+        public async Task<List<(string Role, int Id)>> GetProfilesAsync(int accountId)
         {
-            if (role == UserRoles.Employee) return new(EmployeeId: userId);
-            var customers = _customers.Query().AsNoTracking();
-            if (role == UserRoles.Business)
-                return new(userId, await customers.Where(c => c.LinkedBusinessId == userId).Select(c => (int?)c.No).FirstOrDefaultAsync());
-            return new(await customers.Where(c => c.No == userId).Select(c => c.LinkedBusinessId).FirstOrDefaultAsync(), userId);
+            var profiles = new List<(string Role, int Id)> { (UserRoles.Customer, accountId) };
+            var businessId = await _customers.Query().Where(c => c.No == accountId).Select(c => c.LinkedBusinessId).FirstOrDefaultAsync();
+            if (businessId != null && await _businesses.AnyAsync(b => b.No == businessId))
+                profiles.Add((UserRoles.Business, businessId.Value));
+            var employeeIds = await _employees.Query()
+                .Where(e => e.CustomerId == accountId && e.Status == EmployeeStatus.Active && _businesses.Query().Any(b => b.No == e.BusinessId))
+                .Select(e => e.No).ToListAsync();
+            profiles.AddRange(employeeIds.Select(id => (UserRoles.Employee, id)));
+            return profiles;
         }
     }
 

@@ -15,6 +15,9 @@ const FALLBACK_POLL_MS = 30_000;
 interface NotificationsState {
   unread: number;
   pushStatus: PushStatus;
+  /** Hesaba gelmiş, yanıt bekleyen ekip daveti sayısı (her modda). */
+  inviteCount: number;
+  reloadInvites: () => void;
   markAllRead: () => void;
   open: (n: NotificationTarget) => void;
   /** Yeni bildirimde ve bağlantı yeniden kurulduğunda çağrılır. */
@@ -24,14 +27,43 @@ interface NotificationsState {
 const NotificationsContext = createContext<NotificationsState | null>(null);
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const { user, token, switchRole } = useAuth();
+  const { user, token, switchMode } = useAuth();
   const [unread, setUnread] = useState(0);
   const [pushStatus, setPushStatus] = useState<PushStatus>('unknown');
   const [banner, setBanner] = useState<AppNotification | null>(null);
+  const [inviteCount, setInviteCount] = useState(0);
+  // Aynı davet her mod geçişinde yeniden duyurulmasın.
+  const announcedInvites = useRef(new Set<number>());
   const [pending, setPending] = useState<{ target: NotificationTarget; fromPush: boolean } | null>(null);
   const listeners = useRef(new Set<() => void>());
   const connection = useRef<ReturnType<typeof connectRealtime> | null>(null);
   const role = user?.role;
+  const accountId = user?.accountId;
+
+  /** Bekleyen davetleri yükler; `announce` ise yeni olanı ekranın üstünde gösterir (kişi hangi modda olursa olsun görsün). */
+  const loadInvites = useCallback((announce: boolean) => {
+    api.account
+      .invites()
+      .then((list) => {
+        setInviteCount(list.length);
+        const fresh = list.find((i) => !announcedInvites.current.has(i.id));
+        list.forEach((i) => announcedInvites.current.add(i.id));
+        if (announce && fresh && accountId)
+          setBanner({
+            no: -fresh.id,
+            role: 'Customer',
+            userId: accountId,
+            type: 'EmployeeInvite',
+            title: 'Ekip daveti',
+            body: `${fresh.businessName} sizi ekibine davet ediyor. Yanıtlamak için dokunun.`,
+            businessId: fresh.businessId,
+            isRead: false,
+            createdAt: new Date().toISOString(),
+          });
+      })
+      .catch(() => undefined);
+  }, [accountId]);
+  const reloadInvites = useCallback(() => loadInvites(false), [loadInvites]);
 
   const subscribe = useCallback((listener: () => void) => {
     listeners.current.add(listener);
@@ -57,11 +89,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       onConnected: changed,
       onNotification: (n) => {
         setBanner(n);
+        if (n.type === 'EmployeeInvite') {
+          announcedInvites.current.clear();
+          loadInvites(false);
+        }
         changed();
       },
     });
     connection.current = realtime;
     void loadUnread();
+    loadInvites(true);
 
     const poll = setInterval(() => {
       if (!realtime.isConnected()) changed();
@@ -85,9 +122,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       realtime.close();
       connection.current = null;
       setUnread(0);
+      setInviteCount(0);
       setBanner(null);
     };
-  }, [token, role]);
+  }, [token, role, loadInvites]);
 
   const open = useCallback((target: NotificationTarget) => setPending({ target, fromPush: false }), []);
 
@@ -108,11 +146,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     const go = async () => {
       setPending(null);
       setBanner(null);
-      // Bildirim kişinin diğer profiline geldiyse (işletme ↔ müşteri modu) önce ona geçilir.
-      if (target.role !== role) {
-        // Çalışan hesabından ya da hesabına mod geçişi yoktur.
-        if (target.role === 'Employee' || role === 'Employee') return;
-        await switchRole();
+      // Davet hesaba gelir; hangi modda olunursa olunsun Davetler ekranı açılır.
+      if (target.type === 'EmployeeInvite') {
+        router.navigate('/invites');
+        return;
+      }
+      // Bildirim hesabın başka bir moduna geldiyse (ör. müşteri modundayken işletmeye) önce o moda geçilir.
+      if (target.role !== role || (target.userId != null && target.userId !== user?.id)) {
+        const mode = user?.modes.find((m) => m.role === target.role && (target.userId == null || m.id === target.userId));
+        if (!mode) return;
+        await switchMode(mode.role, mode.id);
         router.replace('/');
         return;
       }
@@ -121,7 +164,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       router.navigate(screen ?? '/notifications');
     };
     void go().catch(() => undefined);
-  }, [pending, ready, role, switchRole]);
+  }, [pending, ready, role, user, switchMode]);
 
   const markAllRead = useCallback(() => {
     api.notifications
@@ -130,7 +173,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
   }, []);
 
-  const value = useMemo(() => ({ unread, pushStatus, markAllRead, open, subscribe }), [unread, pushStatus, markAllRead, open, subscribe]);
+  const value = useMemo(
+    () => ({ unread, pushStatus, inviteCount, reloadInvites, markAllRead, open, subscribe }),
+    [unread, pushStatus, inviteCount, reloadInvites, markAllRead, open, subscribe],
+  );
   const closeBanner = useCallback(() => setBanner(null), []);
 
   return (

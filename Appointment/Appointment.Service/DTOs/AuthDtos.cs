@@ -56,10 +56,36 @@ namespace Appointment.Service.DTOs
 
         [Required(ErrorMessage = "Şifre zorunludur.")]
         public string Password { get; set; } = string.Empty;
+    }
 
+    /// <summary>Giriş yapmış kullanıcının hesabına işletme açması. E-posta ve yetkili adı hesaptan alınır.</summary>
+    public class OpenBusinessRequest
+    {
+        [Required(ErrorMessage = "İşletme adı zorunludur."), MaxLength(200)]
+        public string Name { get; set; } = string.Empty;
+
+        [Range(1, int.MaxValue, ErrorMessage = "Sektör seçiniz.")]
+        public int BusinessSectorId { get; set; }
+
+        [MaxLength(8)]
+        public string PhoneCountryCode { get; set; } = "+90";
+
+        /// <summary>Ülke kodu hariç, yalnızca rakam.</summary>
+        [Required(ErrorMessage = "Telefon zorunludur."), RegularExpression(@"^\d{6,15}$", ErrorMessage = "Geçerli bir telefon numarası giriniz.")]
+        public string PhoneNumber { get; set; } = string.Empty;
+
+        [MaxLength(100)]
+        public string? City { get; set; }
+    }
+
+    public class SwitchModeRequest
+    {
         /// <summary>"Business", "Customer" veya "Employee".</summary>
-        [Required(ErrorMessage = "Rol zorunludur.")]
+        [Required(ErrorMessage = "Mod zorunludur.")]
         public string Role { get; set; } = string.Empty;
+
+        /// <summary>Çalışan modunda çalışan kaydının No'su (birden fazla işletmede çalışılıyorsa). Verilmezse o roldeki ilk mod.</summary>
+        public int? Id { get; set; }
     }
 
     public class ChangePasswordRequest
@@ -71,44 +97,16 @@ namespace Appointment.Service.DTOs
         public string NewPassword { get; set; } = string.Empty;
     }
 
-    /// <summary>Çalışan, işletmesinden aldığı davet koduyla kendi giriş bilgilerini belirler.</summary>
-    public class ActivateEmployeeRequest
-    {
-        [Required(ErrorMessage = "Davet kodu zorunludur."), MaxLength(32)]
-        public string Code { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(200)]
-        public string Email { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Şifre zorunludur."), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
-        public string Password { get; set; } = string.Empty;
-    }
-
-    public class LinkCustomerRequest
-    {
-        /// <summary>Aynı e-postalı müşteri hesabının şifresi.</summary>
-        [Required(ErrorMessage = "Müşteri hesabının şifresi zorunludur.")]
-        public string Password { get; set; } = string.Empty;
-    }
-
     public class ForgotPasswordRequest
     {
         [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz.")]
         public string Email { get; set; } = string.Empty;
-
-        /// <summary>"Business", "Customer" veya "Employee".</summary>
-        [Required(ErrorMessage = "Rol zorunludur.")]
-        public string Role { get; set; } = string.Empty;
     }
 
     public class ResetPasswordRequest
     {
         [Required(ErrorMessage = "E-posta zorunludur.")]
         public string Email { get; set; } = string.Empty;
-
-        /// <summary>"Business", "Customer" veya "Employee".</summary>
-        [Required(ErrorMessage = "Rol zorunludur.")]
-        public string Role { get; set; } = string.Empty;
 
         /// <summary>E-postayla gönderilen 6 haneli kod.</summary>
         [Required(ErrorMessage = "Doğrulama kodu zorunludur.")]
@@ -118,18 +116,29 @@ namespace Appointment.Service.DTOs
         public string NewPassword { get; set; } = string.Empty;
     }
 
-    /// <summary>Kimliği doğrulanmış kullanıcı. Token API katmanında üretilir.</summary>
+    /// <summary>
+    /// Kimliği doğrulanmış kullanıcı ve açık olan modu. Token API katmanında üretilir.
+    /// Tek hesap vardır (AccountId); Role ve Id o an kullanılan modu gösterir.
+    /// </summary>
     public class AuthUserDto
     {
+        /// <summary>Kullanıcı hesabı. Mod değişse de aynı kalır.</summary>
+        public int AccountId { get; set; }
+        /// <summary>Açık modun kimliği: işletme No, çalışan kaydı No ya da müşteri (hesap) No.</summary>
         public int Id { get; set; }
         public string Role { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
-        /// <summary>
-        /// İşletme için her zaman true (müşteri moduna geçebilir);
-        /// müşteri için yalnızca bir işletmeye bağlı profilse true.
-        /// </summary>
-        public bool CanSwitchRole { get; set; }
+        /// <summary>Hesabın geçebileceği tüm modlar: varsa işletmesi, çalıştığı işletmeler ve her zaman müşteri.</summary>
+        public List<AuthModeDto> Modes { get; set; } = new();
+    }
+
+    public class AuthModeDto
+    {
+        public string Role { get; set; } = string.Empty;
+        public int Id { get; set; }
+        /// <summary>İşletme ve çalışan modunda işletmenin adı; müşteri modunda kullanıcının adı.</summary>
+        public string Name { get; set; } = string.Empty;
     }
 
     public class ExternalLoginRequest
@@ -141,10 +150,6 @@ namespace Appointment.Service.DTOs
         /// <summary>Sağlayıcıdan alınan kimlik token'ı (Google: id_token, Facebook: access_token).</summary>
         [Required]
         public string Token { get; set; } = string.Empty;
-
-        /// <summary>"Business" veya "Customer".</summary>
-        [Required]
-        public string Role { get; set; } = string.Empty;
     }
 
     public class ExternalProviderDto

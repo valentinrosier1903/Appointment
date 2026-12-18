@@ -43,7 +43,7 @@ namespace Appointment.API.Controllers
         [HttpPost("devices")]
         public async Task<ServiceResponse<bool>> RegisterDevice(RegisterDeviceRequest request)
         {
-            await _deviceService.RegisterAsync(User.GetRole(), User.GetUserId(), request);
+            await _deviceService.RegisterAsync(User.GetAccountId(), request);
             return ServiceResponse<bool>.Ok(true);
         }
 
@@ -51,7 +51,7 @@ namespace Appointment.API.Controllers
         [HttpDelete("devices")]
         public async Task<ServiceResponse<bool>> RemoveDevice([FromQuery] string token)
         {
-            await _deviceService.RemoveAsync(User.GetRole(), User.GetUserId(), token);
+            await _deviceService.RemoveAsync(User.GetAccountId(), token);
             return ServiceResponse<bool>.Ok(true);
         }
     }

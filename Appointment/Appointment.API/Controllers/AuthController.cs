@@ -1,6 +1,5 @@
 using Appointment.API.Infrastructure;
 using Appointment.API.Models;
-using Appointment.Core.Common;
 using Appointment.Service.DTOs;
 using Appointment.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -23,31 +22,31 @@ namespace Appointment.API.Controllers
             _tokenService = tokenService;
         }
 
-        /// <summary>Yeni işletme kaydı. Varsayılan çalışma saatleri (Pzt–Cmt 09:00–18:00) oluşturulur.</summary>
+        /// <summary>
+        /// Kullanıcı hesabı ile işletmesini birlikte oluşturur; işletme modunda token döner. E-posta kayıtlıysa 409:
+        /// kullanıcı giriş yapıp POST /api/auth/business ile işletme açar. Varsayılan çalışma saatleri (Pzt–Cmt 09:00–18:00) oluşturulur.
+        /// </summary>
         [HttpPost("register/business")]
         public async Task<ServiceResponse<AuthResponse>> RegisterBusiness(RegisterBusinessRequest request)
         {
             var user = await _authService.RegisterBusinessAsync(request);
+            await _employeeAccess.NotifyPendingInvitesAsync(user.AccountId);
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "İşletme kaydı oluşturuldu.");
         }
 
-        /// <summary>Yeni müşteri kaydı.</summary>
+        /// <summary>Yeni kullanıcı kaydı. Bu e-postaya daha önce gelmiş ekip davetleri bildirim olarak iletilir.</summary>
         [HttpPost("register/customer")]
         public async Task<ServiceResponse<AuthResponse>> RegisterCustomer(RegisterCustomerRequest request)
         {
             var user = await _authService.RegisterCustomerAsync(request);
+            await _employeeAccess.NotifyPendingInvitesAsync(user.AccountId);
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "Kayıt oluşturuldu.");
         }
 
-        /// <summary>Çalışan, işletmesinden aldığı davet koduyla e-posta ve şifresini belirler; oturum token'ı döner.</summary>
-        [HttpPost("employee/activate")]
-        public async Task<ServiceResponse<AuthResponse>> ActivateEmployee(ActivateEmployeeRequest request)
-        {
-            var user = await _employeeAccess.ActivateAsync(request);
-            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "Hesabınız hazır.");
-        }
-
-        /// <summary>Giriş. Role: "Business", "Customer" veya "Employee".</summary>
+        /// <summary>
+        /// Tek giriş: yalnızca e-posta ve şifre. Açılan mod: işletmesi varsa işletme, yoksa çalıştığı işletme, yoksa müşteri.
+        /// Yanıttaki user.modes hesabın geçebileceği tüm modları listeler.
+        /// </summary>
         [HttpPost("login")]
         public async Task<ServiceResponse<AuthResponse>> Login(LoginRequest request)
         {
@@ -55,28 +54,31 @@ namespace Appointment.API.Controllers
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
         }
 
-        /// <summary>
-        /// Rol değiştirir ve yeni rol için token döner. İşletme → müşteri moduna (ilk seferde müşteri profili
-        /// oluşturulur), bağlı müşteri profili → işletmesine geçer.
-        /// </summary>
+        /// <summary>Hesabın modlarından birine (müşteri, işletmesi, çalıştığı bir işletme) geçer ve o mod için token döner.</summary>
         [Authorize]
-        [HttpPost("switch-role")]
-        public async Task<ServiceResponse<AuthResponse>> SwitchRole()
+        [HttpPost("switch-mode")]
+        public async Task<ServiceResponse<AuthResponse>> SwitchMode(SwitchModeRequest request)
         {
-            var user = await _authService.SwitchRoleAsync(User.GetRole(), User.GetUserId());
+            var user = await _authService.SwitchModeAsync(User.GetAccountId(), request.Role, request.Id);
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
         }
 
-        /// <summary>
-        /// İşletmeyi, aynı e-postayla ayrı açılmış müşteri hesabına bağlar ve müşteri token'ı döner.
-        /// switch-role 409 döndüğünde kullanılır; müşteri hesabının şifresi gerekir.
-        /// </summary>
-        [Authorize(Roles = UserRoles.Business)]
-        [HttpPost("link-customer")]
-        public async Task<ServiceResponse<AuthResponse>> LinkCustomer(LinkCustomerRequest request)
+        /// <summary>Oturumu, hesabın güncel modlarıyla yeniler (ör. ekipten çıkarıldıktan ya da işletme açtıktan sonra).</summary>
+        [Authorize]
+        [HttpGet("me")]
+        public async Task<ServiceResponse<AuthResponse>> Me()
         {
-            var user = await _authService.LinkCustomerAsync(User.GetUserId(), request.Password);
-            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "Hesaplarınız bağlandı.");
+            var user = await _authService.GetUserAsync(User.GetAccountId(), User.GetRole(), User.GetUserId());
+            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
+        }
+
+        /// <summary>İşletmesi olmayan kullanıcının hesabına işletme açar; işletme modunda token döner.</summary>
+        [Authorize]
+        [HttpPost("business")]
+        public async Task<ServiceResponse<AuthResponse>> OpenBusiness(OpenBusinessRequest request)
+        {
+            var user = await _authService.OpenBusinessAsync(User.GetAccountId(), request);
+            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "İşletmeniz açıldı.");
         }
 
         /// <summary>Hangi sosyal giriş sağlayıcılarının etkin olduğunu döner.</summary>
@@ -89,6 +91,7 @@ namespace Appointment.API.Controllers
         public async Task<ServiceResponse<AuthResponse>> ExternalLogin(ExternalLoginRequest request)
         {
             var user = await _authService.ExternalLoginAsync(request);
+            await _employeeAccess.NotifyPendingInvitesAsync(user.AccountId);
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
         }
 
@@ -115,7 +118,7 @@ namespace Appointment.API.Controllers
         [HttpPost("change-password")]
         public async Task<ServiceResponse<bool>> ChangePassword(ChangePasswordRequest request)
         {
-            await _authService.ChangePasswordAsync(User.GetRole(), User.GetUserId(), request);
+            await _authService.ChangePasswordAsync(User.GetAccountId(), request);
             return ServiceResponse<bool>.Ok(true, "Şifre güncellendi.");
         }
     }

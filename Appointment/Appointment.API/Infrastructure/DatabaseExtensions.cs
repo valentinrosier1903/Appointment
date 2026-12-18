@@ -37,6 +37,9 @@ namespace Appointment.API.Infrastructure
                 await db.Database.MigrateAsync();
             else if (!await db.Database.EnsureCreatedAsync())
                 await SqliteSchemaUpdater.UpdateAsync(db, app.Logger);
+
+            var moved = await Appointment.Service.Implementations.AccountUnifier.RunAsync(db);
+            if (moved > 0) app.Logger.LogWarning("Tek hesaba geçiş: {Count} eski giriş kaydı kullanıcı hesaplarına taşındı.", moved);
         }
     }
 }

@@ -24,7 +24,6 @@ import {
   ServiceRow,
   type LucideIcon,
 } from '@/components/ui';
-import { needsLink } from '@/components/preferences';
 import { errorMessage, useApi } from '@/hooks/use-api';
 import { radius, spacing, useTheme } from '@/theme';
 import { dayName, formatDuration, formatPrice, formatTime } from '@/utils/format';
@@ -37,7 +36,7 @@ import { dayOfWeek, openStatus, summarizeHours, WEEK } from '@/utils/work-hours'
 /** İşletme sayfası. Favori ve randevu müşteri hesabı ister; misafir girişe, işletme müşteri moduna yönlendirilir. */
 export function BusinessDetail({ businessId }: { businessId: number }) {
   const { colors } = useTheme();
-  const { user, switchRole } = useAuth();
+  const { user, switchMode } = useAuth();
   const isCustomer = user?.role === 'Customer';
   const { data: b, loading, error, refresh, refreshing, setData } = useApi(() => api.businesses.get(businessId), [businessId]);
   const [serviceId, setServiceId] = useState<number | null>(null);
@@ -73,11 +72,10 @@ export function BusinessDetail({ businessId }: { businessId: number }) {
   async function becomeCustomer() {
     setSwitching(true);
     try {
-      await switchRole();
+      await switchMode('Customer');
     } catch (e) {
       setSwitching(false);
-      if (needsLink(e)) router.push('/link-customer');
-      else notify('Müşteri moduna geçilemedi', errorMessage(e));
+      notify('Müşteri moduna geçilemedi', errorMessage(e));
     }
   }
 

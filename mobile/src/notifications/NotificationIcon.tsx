@@ -1,4 +1,4 @@
-import { Bell, CalendarCheck, CalendarClock, CalendarX, Megaphone } from 'lucide-react-native';
+import { Bell, CalendarCheck, CalendarClock, CalendarX, Megaphone, UserPlus } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { NotificationType } from '@/api';
@@ -12,6 +12,7 @@ export function NotificationIcon({ type }: { type: NotificationType }) {
     AppointmentApproved: { icon: CalendarCheck, bg: colors.accentSoft, fg: colors.accentSoftText },
     AppointmentCancelled: { icon: CalendarX, bg: colors.dangerBg, fg: colors.dangerText },
     Announcement: { icon: Megaphone, bg: colors.infoBg, fg: colors.infoText },
+    EmployeeInvite: { icon: UserPlus, bg: colors.accentSoft, fg: colors.accentSoftText },
     General: { icon: Bell, bg: colors.neutralBg, fg: colors.neutralText },
   }[type];
   return (

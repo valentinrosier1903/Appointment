@@ -112,9 +112,10 @@ namespace Appointment.API.Controllers
         public async Task<ServiceResponse<EmployeeDto>> GetEmployee(int employeeId) =>
             ServiceResponse<EmployeeDto>.Ok(await _employeeService.GetEmployeeByIdAsync(BusinessId, employeeId));
 
+        /// <summary>E-posta zorunludur: kayıt "davetli" açılır, kişi uygulamada onaylayınca ekibe girer. İşletme sahibinin kendi e-postası onay beklemez.</summary>
         [HttpPost("employees")]
         public async Task<ServiceResponse<EmployeeDto>> CreateEmployee(SaveEmployeeRequest request) =>
-            ServiceResponse<EmployeeDto>.Ok(await _employeeService.CreateEmployeeAsync(BusinessId, request), "Çalışan eklendi.");
+            ServiceResponse<EmployeeDto>.Ok(await _employeeService.CreateEmployeeAsync(BusinessId, request), "Davet gönderildi.");
 
         [HttpPut("employees/{employeeId:int}")]
         public async Task<ServiceResponse<EmployeeDto>> UpdateEmployee(int employeeId, SaveEmployeeRequest request) =>
@@ -127,17 +128,23 @@ namespace Appointment.API.Controllers
             return ServiceResponse<bool>.Ok(true, "Çalışan silindi.");
         }
 
-        /// <summary>Çalışan için 7 gün geçerli davet kodu üretir. Kod yalnızca bu yanıtta görünür.</summary>
+        /// <summary>
+        /// Çalışanı e-postasıyla davet eder ya da daveti yeniden gönderir (7 gün geçerli). Kişi uygulamada onaylayınca kayıt hesabına bağlanır.
+        /// E-postanın kayıtlı olup olmadığı yanıttan anlaşılmaz.
+        /// </summary>
         [HttpPost("employees/{employeeId:int}/invite")]
-        public async Task<ServiceResponse<EmployeeInviteDto>> InviteEmployee(int employeeId) =>
-            ServiceResponse<EmployeeInviteDto>.Ok(await _employeeAccess.InviteAsync(BusinessId, employeeId), "Davet kodu hazır.");
+        public async Task<ServiceResponse<EmployeeDto>> InviteEmployee(int employeeId, InviteEmployeeRequest request)
+        {
+            await _employeeAccess.InviteAsync(BusinessId, employeeId, request.Email);
+            return ServiceResponse<EmployeeDto>.Ok(await _employeeService.GetEmployeeByIdAsync(BusinessId, employeeId), "Davet gönderildi.");
+        }
 
-        /// <summary>Çalışanın uygulamaya girişini ve bekleyen davetini kapatır.</summary>
+        /// <summary>Bekleyen daveti iptal eder ya da çalışanın hesap bağını kaldırır. Daveti hiç kabul etmemiş kayıt silinir.</summary>
         [HttpDelete("employees/{employeeId:int}/access")]
         public async Task<ServiceResponse<bool>> RevokeEmployeeAccess(int employeeId)
         {
             await _employeeAccess.RevokeAsync(BusinessId, employeeId);
-            return ServiceResponse<bool>.Ok(true, "Çalışanın erişimi kapatıldı.");
+            return ServiceResponse<bool>.Ok(true, "Çalışanın hesap bağı kaldırıldı.");
         }
 
         /// <summary>Çalışanın izin (off) saatleri. from verilmezse bugünden itibaren.</summary>

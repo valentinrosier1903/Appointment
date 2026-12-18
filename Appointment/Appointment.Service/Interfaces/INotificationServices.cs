@@ -22,20 +22,22 @@ namespace Appointment.Service.Interfaces
 
     public record NotificationDelivery(int UserId, NotificationDto Notification);
 
-    public record NotificationProfiles(int? BusinessId = null, int? CustomerId = null, int? EmployeeId = null);
+    /// <summary>Bildirimin gideceği telefon ve alıcı modun kimliği.</summary>
+    public record PushTarget(string Token, int UserId);
 
     public interface IPushDeviceService
     {
         /// <summary>Telefonu giriş yapan hesaba bağlar; başka hesaba bağlıysa ondan alınır.</summary>
-        Task RegisterAsync(string role, int userId, RegisterDeviceRequest request);
-        Task RemoveAsync(string role, int userId, string token);
+        Task RegisterAsync(int accountId, RegisterDeviceRequest request);
+        Task RemoveAsync(int accountId, string token);
 
         /// <summary>Artık kayıtlı olmayan (uygulaması silinmiş) telefonları temizler.</summary>
         Task RemoveInvalidAsync(IReadOnlyCollection<string> tokens);
-        Task<List<PushDevice>> GetForAsync(string role, IReadOnlyCollection<int> userIds);
+        /// <summary>Verilen roldeki alıcıların (işletme, çalışan kaydı ya da hesap No) hesaplarına bağlı telefonlar.</summary>
+        Task<List<PushTarget>> GetForAsync(string role, IReadOnlyCollection<int> userIds);
 
-        /// <summary>Kişinin bildirim alacağı profiller: işletme ile bağlı müşterisi birlikte; çalışan tek başına.</summary>
-        Task<NotificationProfiles> GetProfilesAsync(string role, int userId);
+        /// <summary>Hesabın bildirim alacağı tüm modlar: müşteri, varsa işletmesi ve çalıştığı işletmeler. Hangi modda olursa olsun hepsini alır.</summary>
+        Task<List<(string Role, int Id)>> GetProfilesAsync(int accountId);
     }
 
     public interface IAnnouncementService

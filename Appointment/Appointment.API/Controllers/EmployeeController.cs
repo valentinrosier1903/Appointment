@@ -39,6 +39,14 @@ namespace Appointment.API.Controllers
         public async Task<ServiceResponse<EmployeeProfileDto>> Get() =>
             ServiceResponse<EmployeeProfileDto>.Ok(await _access.GetProfileAsync(EmployeeId));
 
+        /// <summary>Çalışan işletmeden ayrılır: ekip listesinden çıkar, işletmeye bildirilir. Oturum başka bir moda geçmelidir (GET /api/auth/me).</summary>
+        [HttpDelete]
+        public async Task<ServiceResponse<bool>> Leave()
+        {
+            await _access.LeaveAsync(EmployeeId);
+            return ServiceResponse<bool>.Ok(true, "İşletmeden ayrıldınız.");
+        }
+
         /// <summary>Kendi randevuları; "tüm randevuları görebilir" yetkisi varsa işletmenin hepsi.</summary>
         [HttpGet("appointments")]
         public async Task<ServiceResponse<List<AppointmentDto>>> GetAppointments([FromQuery] AppointmentQuery query)

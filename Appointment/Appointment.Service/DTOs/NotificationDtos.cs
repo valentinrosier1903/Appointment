@@ -8,6 +8,8 @@ namespace Appointment.Service.DTOs
         public int No { get; set; }
         /// <summary>Alıcının rolü. İşletme sahibi müşteri modundayken işletme bildirimi de alabilir.</summary>
         public string Role { get; set; } = string.Empty;
+        /// <summary>Alıcı modun kimliği (işletme No, çalışan kaydı No ya da hesap No); uygulama dokununca o moda geçer.</summary>
+        public int UserId { get; set; }
         public NotificationType Type { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Body { get; set; } = string.Empty;

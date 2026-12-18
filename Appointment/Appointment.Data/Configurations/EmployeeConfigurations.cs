@@ -15,6 +15,15 @@ namespace Appointment.Data.Configurations
             builder.Property(b => b.CommissionRate).HasPrecision(5, 2);
             builder.Ignore(b => b.FullName);
             builder.Ignore(b => b.HasAccess);
+            builder.Ignore(b => b.HasInvite);
+            builder.Property(b => b.InviteEmail).HasMaxLength(200);
+            builder.HasIndex(b => b.InviteEmail);
+            // Aynı hesap bir işletmede yalnızca bir kez çalışan olabilir.
+            builder.HasIndex(b => new { b.BusinessId, b.CustomerId }).IsUnique();
+            builder.HasOne<Appointment.Core.Aggregates.Customer.Customer>()
+                   .WithMany()
+                   .HasForeignKey(b => b.CustomerId)
+                   .OnDelete(DeleteBehavior.NoAction);
             builder.Property(b => b.LoginEmail).HasMaxLength(200);
             builder.HasIndex(b => b.LoginEmail).IsUnique();
             builder.Property(b => b.InviteCodeHash).HasMaxLength(64);

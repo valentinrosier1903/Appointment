@@ -62,18 +62,19 @@ Tüm yanıtlar `{ success, message, data, errors }` zarfındadır. Korumalı end
 
 | Alan | Endpoint'ler |
 | --- | --- |
-| Kimlik | `POST /api/auth/register/business`, `POST /api/auth/register/customer`, `POST /api/auth/employee/activate`, `POST /api/auth/login`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/switch-role`, `POST /api/auth/link-customer`, `GET /api/auth/external/providers`, `POST /api/auth/external` |
+| Kimlik | `POST /api/auth/register/customer`, `POST /api/auth/register/business`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/switch-mode`, `POST /api/auth/business`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `GET /api/auth/external/providers`, `POST /api/auth/external` |
+| Hesap (her modda) | `GET /api/account/invites`, `POST /api/account/invites/{id}/accept\|decline` |
 | Herkese açık | `GET /api/sectors`, `GET /api/locations/cities`, `GET /api/businesses/{id}/share`, `GET /api/businesses?search=&sectorId=&city=&latitude=&longitude=&radiusKm=&onlyWithLocation=`, `GET /api/businesses/{id}`, `GET /api/businesses/{id}/available-slots?serviceId=&date=&employeeId=` |
 | Müşteri | `GET/PUT /api/customers/me`, `GET /api/favorites`, `PUT/DELETE /api/favorites/{businessId}`, `GET/POST /api/appointments`, `POST /api/appointments/{id}/cancel` |
 | İşletme | `GET/PUT/DELETE /api/my-business`, `PUT /api/my-business/info`, `…/services`, `…/employees`, `GET/POST …/employees/{id}/time-offs`, `DELETE …/employees/{id}/time-offs/{timeOffId}`, `POST …/employees/{id}/invite`, `DELETE …/employees/{id}/access`, `GET/PUT …/work-hours`, `GET/POST …/customers`, `PUT/DELETE …/customers/{recordNo}`, `POST …/customers/import`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete` |
-| Çalışan | `GET /api/employee`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete`, `GET …/finance/summary`, `GET …/finance/expenses`, `POST …/customers` |
+| Çalışan | `GET /api/employee`, `DELETE /api/employee` (işletmeden ayrıl), `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete`, `GET …/finance/summary`, `GET …/finance/expenses`, `POST …/customers` |
 | Kasa | `GET /api/my-business/finance/summary?from=&to=`, `GET/POST /api/my-business/finance/expenses`, `DELETE /api/my-business/finance/expenses/{id}` |
 | Bildirim | `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/read-all`, `POST/DELETE /api/notifications/devices`, anlık kanal: `/hubs/notifications` (SignalR) |
 | Duyuru | `GET/POST /api/my-business/announcements`, `PUT /api/customers/me/announcements` (müşterinin tercihi) |
 
 **Müsait saat kuralları:** İşletmenin o günkü çalışma saatleri içinde, hizmet süresi kadar boşluk aranır. Çalışanı olmayan işletme aynı anda tek randevu alır. Çalışan varsa hizmeti verebilen en az bir çalışanın boş olması gerekir. Çalışan seçilmezse boş olan biri otomatik atanır. Çalışanın izin (off) saat aralığıyla çakışan saatlerde o çalışan müsait sayılmaz. Geçmiş saatler ve `MaxAdvanceDays`'ten ilerideki günler listelenmez. Randevu, saati gelmeden "tamamlandı" yapılamaz.
 
-**Şifremi unuttum:** `forgot-password { email, role }` hesabın e-postasına 15 dakika geçerli 6 haneli kod gönderir (hesap yoksa da aynı yanıt döner; 60 saniyede bir kod). `reset-password { email, role, code, newPassword }` şifreyi değiştirir ve oturum token'ı döner; 5 hatalı denemede kod geçersiz olur.
+**Şifremi unuttum:** `forgot-password { email }` hesabın e-postasına 15 dakika geçerli 6 haneli kod gönderir (hesap yoksa da aynı yanıt döner; 60 saniyede bir kod). `reset-password { email, code, newPassword }` şifreyi değiştirir ve oturum token'ı döner; 5 hatalı denemede kod geçersiz olur.
 
 **Bildirimler:** Yeni talep ve müşteri iptali işletmeye, onay/ret/iptal müşteriye anında gider (ayrıntı: [Bildirimler](#bildirimler)). Müşteri iptalinde işletme e-postasına da bilgi gönderilir (`Email:Host` boşsa yalnızca log'a yazılır).
 
@@ -106,18 +107,39 @@ cd mobile && npx expo start
 
 **İşletme:** Randevular (günlük takvim, tahmini ciro, onay bekleyenler; onayla/reddet/tamamla; bildirimler için zil), Hizmetler, Ekip (çalışanın verdiği hizmetler, yetkileri, izin saatleri ve komisyon oranı), Kasa (gelir, gider, komisyon, net kazanç; gider ekleme), İşletme (bilgiler, haritadaki konum, çalışma saatleri, müşteriler, duyurular).
 
-**Ortak:** Açık / Koyu / Sistem tema seçimi (Profil ve İşletme sekmesinde, cihazda saklanır), ülke kodlu ve şablonlu telefon alanı, işletme ↔ müşteri modu geçişi.
+**Çalışan:** Randevular (kendi randevuları; yetkisi varsa tümü ve onay/iptal/tamamlama), Kasa (yetkisi varsa), Profil (müşteri ekleme, mod geçişi, işletmeden ayrılma).
 
-### İşletme ↔ müşteri modu
+**Ortak:** Açık / Koyu / Sistem tema seçimi (Profil ve İşletme sekmesinde, cihazda saklanır), ülke kodlu ve şablonlu telefon alanı, tek hesapla mod geçişi, ekip davetleri.
 
-İşletme hesabı, İşletme sekmesindeki **Müşteri moduna geç** ile aynı e-posta/şifreye bağlı bir müşteri profiline geçer (`POST /api/auth/switch-role`; profil ilk geçişte oluşturulur). Müşteri modunda Profil sekmesinden **İşletme moduna geç** ile geri dönülür. Aynı e-postayla önceden ayrı bir müşteri hesabı açılmışsa geçiş 409 döner; uygulama müşteri hesabının şifresini bir kez sorup iki hesabı bağlar (`POST /api/auth/link-customer`). İşletmesi olmayan müşteri hesabında geçiş seçeneği görünmez.
+### Tek hesap, tek giriş
 
-### Çalışan girişi
+Herkes önce kullanıcıdır (müşteri). İşletme sahipliği ve çalışanlık aynı hesabın **modlarıdır**; ayrı işletme ya da çalışan hesabı ve şifresi yoktur. Giriş ekranında yalnızca e-posta ve şifre sorulur (`POST /api/auth/login`). Girişten sonra açılan mod:
 
-1. İşletme, Ekip sekmesinde çalışanı açıp **Davet et**'e dokunur ve çıkan kodu gönderir. Kod tek kullanımlıktır, 7 gün geçerlidir ve yalnızca üretildiğinde görünür.
-2. Çalışan giriş ekranında **Çalışan → Davet kodum var** ile kodu yazar, kendi e-postasını ve şifresini belirler. Sonra bu bilgilerle girer.
+1. Hesabın işletmesi varsa **işletme modu**,
+2. yoksa bir işletmenin çalışanıysa **çalışan modu**,
+3. yoksa **müşteri modu**.
 
-Çalışan kendi randevularını görür. Diğerleri işletmenin verdiği yetkilere bağlıdır: tüm randevuları görme, kendi randevularını onaylama/iptal/tamamlama, kasayı görme, müşteri ekleme. Yetki değişikliği yeniden giriş gerektirmez. **Erişimi kapat** ya da çalışanı silmek oturumunu ve bildirimlerini hemen kapatır.
+Yanıttaki `user.modes` hesabın tüm modlarını listeler; `POST /api/auth/switch-mode { role, id }` yeniden giriş istemeden diğerine geçirir (uygulamada başlıktaki ⇄ ikonu ve Profil / İşletme sekmesindeki **Modlarım**). İşletme sahibi ya da çalışan, müşteri moduna geçip başka işletmelerden randevu alır. Kişi hangi modda olursa olsun hesabının tüm modlarına gelen bildirimleri alır; başka moda gelen bildirime dokununca uygulama o moda geçer.
+
+İşletme iki yoldan açılır: kayıtta **İşletmeyim** (hesap ve işletme birlikte oluşur) ya da girişten sonra Profil → **İşletme hesabı aç** (`POST /api/auth/business`). Kayıtlı bir e-postayla yeniden işletme kaydı yapılamaz (409); kullanıcı giriş yapıp profilinden açar. Bir hesabın en fazla bir işletmesi olur.
+
+Token modu (`role`, kimlik) ve hesabı (`acc`) taşır. Her istekte modun hesaba hâlâ ait olduğuna bakılır: ekipten çıkarılan çalışanın ya da silinen işletmenin oturumu, token'ın süresi dolmadan kapanır.
+
+### Ekibe çalışan ekleme (davet ve onay)
+
+Ekibe onaysız kimse eklenmez.
+
+1. İşletme, Ekip sekmesinde **çalışanın e-postasını** yazıp davet gönderir (`POST /api/my-business/employees`). Kayıt "davetli" açılır: müşterilere görünmez, randevu alamaz.
+2. O e-postayla hesabı olan kişiye **Ekip daveti** bildirimi gider. Hesabı yoksa davet 7 gün bekler ve kişi o e-postayla kayıt olduğunda görünür. İşletme, e-postanın kayıtlı olup olmadığını yanıttan anlayamaz.
+3. Kişi uygulamada **Ekip davetleri** ekranından kabul eder (`POST /api/account/invites/{id}/accept`) ve çalışan moduna geçer; reddederse kayıt silinir. İki durumda da işletmeye bildirim gider.
+
+Bir kişi birden fazla işletmede çalışabilir; her biri ayrı bir moddur. İşletme sahibi kendi e-postasını yazarsa onay beklenmeden ekibe eklenir. İşletme daveti yeniden gönderebilir (`POST …/employees/{id}/invite`), iptal edebilir ya da çalışanın hesap bağını kaldırabilir (`DELETE …/employees/{id}/access`); çalışan da Profil → **İşletmeden ayrıl** ile çıkabilir (`DELETE /api/employee`).
+
+Çalışan kendi randevularını görür. Diğerleri işletmenin verdiği yetkilere bağlıdır: tüm randevuları görme, kendi randevularını onaylama/iptal/tamamlama, kasayı görme, müşteri ekleme. Yetki değişikliği yeniden giriş gerektirmez.
+
+E-posta adresleri doğrulanmaz: bir e-postaya giden daveti, o e-postayla ilk kayıt olan kişi görür. İşletme kabul edeni adıyla ve e-postasıyla görür, gerekirse ekipten çıkarır.
+
+**Eski sürümden geçiş:** API açılışta bir kez eski kayıtları taşır (`AccountUnifier`): hesabı olmayan işletmeye aynı e-posta ve şifreyle hesap açılır; davet koduyla kendi girişini açmış çalışan o e-posta ve şifreyle bir hesaba bağlanır; onaysız eklenmiş eski çalışanlar ekipte kalır, "Hesaba bağlı değil" görünür ve e-postayla davet edilebilir. Eski oturumlar geçersizdir; herkes bir kez yeniden giriş yapar.
 
 ### İşletme sayfası paylaşımı
 
@@ -167,10 +189,10 @@ API'de `Push:Enabled=false` yalnızca 2. yolu kapatır. API birden fazla sunucud
 
 ### Sosyal giriş (Google / Facebook)
 
-Akış: uygulama sağlayıcıdan token alır (Google: `id_token`, Facebook: `access_token`) → `POST /api/auth/external { provider, token, role }` → API token'ı doğrular ve kendi oturum token'ını döner.
+Akış: uygulama sağlayıcıdan token alır (Google: `id_token`, Facebook: `access_token`) → `POST /api/auth/external { provider, token }` → API token'ı doğrular ve kendi oturum token'ını döner.
 
 - **Yapılandırma:** API'de `Appointment.API/appsettings.json` → `ExternalAuth` (dosyada her alanın açıklaması var), uygulamada `mobile/src/constants/social.ts` ve `mobile/app.json` (Google `iosUrlScheme`, `fb<AppId>` şeması). Kimliği boş bırakılan sağlayıcı kapalı olur.
-- **Hesap eşleme:** İlk girişte müşteri hesabı otomatik açılır (telefon profilden eklenir). Aynı e-postayla şifreli hesap varsa yalnızca Google'ın *doğrulanmış* e-postasıyla o hesaba bağlanır; Facebook'ta 409 döner ve şifreyle giriş istenir. İşletme rolünde önce normal kayıt gerekir.
+- **Hesap eşleme:** İlk girişte kullanıcı hesabı otomatik açılır (telefon profilden eklenir). Aynı e-postayla şifreli hesap varsa yalnızca Google'ın *doğrulanmış* e-postasıyla o hesaba bağlanır; Facebook'ta 409 döner ve şifreyle giriş istenir. İşletmesi olan hesap sosyal girişte de işletme modunda açılır.
 - **Expo Go'da çalışmaz.** Geliştirme derlemesi gerekir: `npx expo run:android` (Android Studio kurulu olmalı) ya da `npx eas-cli build --profile development`.
 - **Google (Android):** Google Cloud'daki Android client'ın paket adı `com.randevu.app` ve SHA-1'i, derlemeyi imzalayan anahtarla aynı olmalı; aksi hâlde `DEVELOPER_ERROR` alınır.
 - **Facebook:** Meta panelinde *Facebook Login → Settings* altında Android (paket adı + key hash) ve iOS (bundle ID) platformları ekli olmalı. Uygulama "Development" modundayken yalnızca rol verilmiş hesaplar giriş yapabilir.

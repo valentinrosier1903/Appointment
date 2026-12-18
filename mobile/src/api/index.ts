@@ -18,7 +18,7 @@ import type {
   CreateAppointmentRequest,
   Customer,
   Employee,
-  EmployeeInvite,
+  EmployeeInvitation,
   EmployeeProfile,
   EmployeeTimeOff,
   Expense,
@@ -26,6 +26,7 @@ import type {
   ExternalProvider,
   ExternalProviderInfo,
   ImportCustomersResult,
+  OpenBusinessRequest,
   RegisterBusinessRequest,
   RegisterCustomerRequest,
   Role,
@@ -46,27 +47,32 @@ export { API_URL } from './config';
 
 export const api = {
   auth: {
-    login: (email: string, password: string, role: Role) =>
-      http.post<AuthResponse>('/api/auth/login', { email, password, role }),
+    /** Tek giriş. Açılan mod: işletmesi varsa işletme, yoksa çalıştığı işletme, yoksa müşteri. */
+    login: (email: string, password: string) => http.post<AuthResponse>('/api/auth/login', { email, password }),
     registerBusiness: (body: RegisterBusinessRequest) => http.post<AuthResponse>('/api/auth/register/business', body),
     registerCustomer: (body: RegisterCustomerRequest) => http.post<AuthResponse>('/api/auth/register/customer', body),
-    /** Çalışan davet koduyla e-posta ve şifresini belirler; oturum açılır. */
-    activateEmployee: (code: string, email: string, password: string) =>
-      http.post<AuthResponse>('/api/auth/employee/activate', { code, email, password }),
     changePassword: (currentPassword: string, newPassword: string) =>
       http.post<boolean>('/api/auth/change-password', { currentPassword, newPassword }),
     /** Hesap varsa e-postasına 6 haneli sıfırlama kodu gönderir (yanıt her durumda aynıdır). */
-    forgotPassword: (email: string, role: Role) => http.post<boolean>('/api/auth/forgot-password', { email, role }),
+    forgotPassword: (email: string) => http.post<boolean>('/api/auth/forgot-password', { email }),
     /** Kodla yeni şifre belirler; başarılıysa oturum token'ı döner. */
-    resetPassword: (email: string, role: Role, code: string, newPassword: string) =>
-      http.post<AuthResponse>('/api/auth/reset-password', { email, role, code, newPassword }),
-    /** İşletme ↔ müşteri profili arasında geçiş; yeni rol için token döner. */
-    switchRole: () => http.post<AuthResponse>('/api/auth/switch-role'),
-    /** switchRole 409 dönerse: aynı e-postalı müşteri hesabını şifresiyle işletmeye bağlar ve ona geçer. */
-    linkCustomer: (password: string) => http.post<AuthResponse>('/api/auth/link-customer', { password }),
+    resetPassword: (email: string, code: string, newPassword: string) =>
+      http.post<AuthResponse>('/api/auth/reset-password', { email, code, newPassword }),
+    /** Hesabın modlarından birine geçer; o mod için token döner. */
+    switchMode: (role: Role, id?: number) => http.post<AuthResponse>('/api/auth/switch-mode', { role, id }),
+    /** Oturumu hesabın güncel modlarıyla yeniler. */
+    me: () => http.get<AuthResponse>('/api/auth/me'),
+    /** Hesaba işletme açar; işletme modunda token döner. */
+    openBusiness: (body: OpenBusinessRequest) => http.post<AuthResponse>('/api/auth/business', body),
     externalProviders: () => http.get<ExternalProviderInfo[]>('/api/auth/external/providers'),
-    externalLogin: (provider: ExternalProvider, token: string, role: Role) =>
-      http.post<AuthResponse>('/api/auth/external', { provider, token, role }),
+    externalLogin: (provider: ExternalProvider, token: string) => http.post<AuthResponse>('/api/auth/external', { provider, token }),
+  },
+  /** Hesaba gelen ekip davetleri; her modda kullanılabilir. */
+  account: {
+    invites: () => http.get<EmployeeInvitation[]>('/api/account/invites'),
+    /** Kabul edince çalışan modunda token döner. */
+    acceptInvite: (id: number) => http.post<AuthResponse>(`/api/account/invites/${id}/accept`),
+    declineInvite: (id: number) => http.post<boolean>(`/api/account/invites/${id}/decline`),
   },
 
   sectors: () => http.get<Sector[]>('/api/sectors'),
@@ -111,6 +117,8 @@ export const api = {
   /** Giriş yapmış çalışan. Yetkisi olmayan uçlar 403 döner. */
   employee: {
     me: () => http.get<EmployeeProfile>('/api/employee'),
+    /** İşletmeden ayrılır; çalışan modu kapanır. */
+    leave: () => http.delete<boolean>('/api/employee'),
     appointments: (query: { from?: string; to?: string; status?: AppointmentStatus }) => http.get<Appointment[]>('/api/employee/appointments', query),
     approve: (id: number) => http.post<Appointment>(`/api/employee/appointments/${id}/approve`),
     cancel: (id: number) => http.post<Appointment>(`/api/employee/appointments/${id}/cancel`),
@@ -139,8 +147,9 @@ export const api = {
     updateEmployee: (id: number, body: SaveEmployeeRequest) => http.put<Employee>(`/api/my-business/employees/${id}`, body),
     deleteEmployee: (id: number) => http.delete<boolean>(`/api/my-business/employees/${id}`),
 
-    /** 7 gün geçerli davet kodu; önceki kod geçersiz olur. */
-    inviteEmployee: (id: number) => http.post<EmployeeInvite>(`/api/my-business/employees/${id}/invite`),
+    /** E-postayla davet eder ya da daveti yeniden gönderir (7 gün geçerli). Kişi uygulamada onaylayınca kayıt hesabına bağlanır. */
+    inviteEmployee: (id: number, email: string) => http.post<Employee>(`/api/my-business/employees/${id}/invite`, { email }),
+    /** Bekleyen daveti iptal eder (kabul edilmemiş kayıt silinir) ya da hesap bağını kaldırır. */
     revokeEmployeeAccess: (id: number) => http.delete<boolean>(`/api/my-business/employees/${id}/access`),
 
     /** Çalışanın bugünden itibaren izin (off) saatleri. */

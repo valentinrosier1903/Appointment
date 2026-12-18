@@ -4,7 +4,8 @@ namespace Appointment.Core.Common
     {
         public const string Business = "Business";
         public const string Customer = "Customer";
-        /// <summary>İşletmenin davet ettiği çalışan.</summary>
+        /// <summary>Daveti kabul etmiş çalışan.</summary>
         public const string Employee = "Employee";
+        public static readonly string[] All = { Business, Employee, Customer };
     }
 }

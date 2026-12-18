@@ -1,16 +1,30 @@
 import { router } from 'expo-router';
-import { UserPlus } from 'lucide-react-native';
+import { DoorOpen, UserPlus } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { useEmployeeProfile } from '@/auth/employee-profile';
-import { ThemeSection } from '@/components/preferences';
+import { useAuth } from '@/auth/auth-context';
+import { RoleSwitchSection, ThemeSection } from '@/components/preferences';
 import { AccountSection } from '@/components/profile-section';
-import { AppText, Avatar, Card, ErrorBanner, InfoNote, ListGroup, ListRow, LoadingView, Screen, ScreenHeader } from '@/components/ui';
+import { AppText, Avatar, Card, confirm, ErrorBanner, InfoNote, ListGroup, ListRow, LoadingView, notify, Screen, ScreenHeader } from '@/components/ui';
+import { errorMessage } from '@/hooks/use-api';
 import { spacing, useTheme } from '@/theme';
 
 export default function EmployeeProfileScreen() {
   const { colors } = useTheme();
   const { data: me, loading, error, refresh, refreshing } = useEmployeeProfile();
+  const { leaveBusiness } = useAuth();
+
+  async function leave() {
+    if (!me) return;
+    const ok = await confirm('İşletmeden ayrıl', `${me.businessName} ekibinden çıkarsınız; işletmeye bildirilir. Hesabınız ve müşteri olarak aldığınız randevular aynen kalır.`, 'Ayrıl', true);
+    if (!ok) return;
+    try {
+      await leaveBusiness();
+    } catch (e) {
+      notify('Ayrılma işlemi yapılamadı', errorMessage(e));
+    }
+  }
   return (
     <Screen contentStyle={styles.content} refreshing={refreshing} onRefresh={refresh}>
       <View>
@@ -37,8 +51,14 @@ export default function EmployeeProfileScreen() {
         </ListGroup>
       ) : null}
       <InfoNote>Ad, telefon ve yetkilerinizi işletmeniz yönetir.</InfoNote>
+      <RoleSwitchSection />
       <ThemeSection />
       <AccountSection />
+      {me ? (
+        <ListGroup>
+          <ListRow icon={DoorOpen} title="İşletmeden ayrıl" subtitle={me.businessName} danger onPress={() => void leave()} />
+        </ListGroup>
+      ) : null}
     </Screen>
   );
 }

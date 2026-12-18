@@ -168,7 +168,7 @@ namespace Appointment.Tests
         public async Task Owner_in_customer_mode_still_gets_business_notifications()
         {
             var (business, serviceId) = await BusinessAsync();
-            var asCustomer = await ToAccount(await business.Client.PostAsync("/api/auth/switch-role", null));
+            var asCustomer = await ToAccount(await business.Client.PostJson("/api/auth/switch-mode", new { role = "Customer" }));
             await asCustomer.Client.PostJson("/api/notifications/devices", new { token = "ExponentPushToken[sahip]" });
             var live = await ListenAsync(asCustomer.Token);
 

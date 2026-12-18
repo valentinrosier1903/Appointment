@@ -10,7 +10,8 @@ export default function EmployeeLayout() {
   if (user.role !== 'Employee') return <Redirect href={homeOf(user.role)} />;
 
   return (
-    <EmployeeProfileProvider>
+    // Kişi iki işletmede çalışıyorsa mod değişince profil de yenilenir.
+    <EmployeeProfileProvider key={user.id}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-customer" options={{ presentation: 'modal' }} />

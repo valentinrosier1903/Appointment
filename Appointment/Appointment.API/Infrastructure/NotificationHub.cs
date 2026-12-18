@@ -1,4 +1,3 @@
-using Appointment.Core.Common;
 using Appointment.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -25,11 +24,9 @@ namespace Appointment.API.Infrastructure
 
         public override async Task OnConnectedAsync()
         {
-            // İşletme sahibi müşteri modundayken işletmesinin bildirimlerini de alır (ve tersi).
-            var (businessId, customerId, employeeId) = await _devices.GetProfilesAsync(Context.User!.GetRole(), Context.User!.GetUserId());
-            if (businessId is { } b) await Groups.AddToGroupAsync(Context.ConnectionId, Group(UserRoles.Business, b));
-            if (customerId is { } c) await Groups.AddToGroupAsync(Context.ConnectionId, Group(UserRoles.Customer, c));
-            if (employeeId is { } e) await Groups.AddToGroupAsync(Context.ConnectionId, Group(UserRoles.Employee, e));
+            // Kişi hangi modda olursa olsun hesabının tüm modlarına (müşteri, işletmesi, çalıştığı işletmeler) gelen bildirimleri alır.
+            foreach (var (role, id) in await _devices.GetProfilesAsync(Context.User!.GetAccountId()))
+                await Groups.AddToGroupAsync(Context.ConnectionId, Group(role, id));
             await base.OnConnectedAsync();
         }
     }

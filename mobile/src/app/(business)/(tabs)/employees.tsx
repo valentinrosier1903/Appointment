@@ -23,9 +23,9 @@ import { radius, spacing, useTheme } from '@/theme';
 import { formatDateMedium, formatTime } from '@/utils/format';
 
 const ACCESS_LABEL: Record<EmployeeAccess, string> = {
-  None: 'Uygulamaya davet edilmedi',
+  None: 'Hesaba bağlı değil',
   Invited: 'Davet bekliyor',
-  Active: 'Uygulamayı kullanıyor',
+  Active: 'Hesaba bağlı',
 };
 
 const addEmployee = () => router.push('/employee-form');
@@ -81,7 +81,7 @@ function EmployeeCard({ employee: e, services }: { employee: Employee; services:
             </AppText>
           ) : null}
         </View>
-        <Tag tone="neutral" label={`%${e.commissionRate.toLocaleString('tr-TR')}`} />
+        <Tag tone="neutral" label={e.isInTeam ? `%${e.commissionRate.toLocaleString('tr-TR')}` : 'Onay bekliyor'} />
       </View>
 
       <View style={styles.tags}>{e.serviceIds.length === 0 ? <Tag label="Tüm hizmetler" /> : names.map((name, i) => <Tag key={i} label={name} />)}</View>
@@ -89,7 +89,7 @@ function EmployeeCard({ employee: e, services }: { employee: Employee; services:
       <View style={styles.permission}>
         <Icon icon={Smartphone} size={16} color={e.access === 'Active' ? colors.accent : colors.textMuted} />
         <AppText variant="caption" color={e.access === 'Active' ? colors.text : colors.textMuted}>
-          {ACCESS_LABEL[e.access]}
+          {e.access === 'None' ? ACCESS_LABEL.None : `${ACCESS_LABEL[e.access]} · ${e.loginEmail}`}
         </AppText>
       </View>
 

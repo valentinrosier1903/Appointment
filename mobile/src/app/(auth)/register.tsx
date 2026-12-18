@@ -190,7 +190,7 @@ export default function RegisterScreen() {
             {business
               ? step === 1
                 ? 'Hizmetlerinizi, çalışanlarınızı ve randevularınızı tek yerden yönetin.'
-                : 'Giriş yaparken kullanacağınız yetkili bilgilerini girin.'
+                : 'Giriş yaparken kullanacağınız bilgileri girin. Aynı hesapla müşteri olarak da randevu alabilirsiniz.'
               : 'İşletmeleri keşfedin ve saniyeler içinde randevu alın.'}
           </AppText>
         </View>
@@ -216,7 +216,7 @@ export default function RegisterScreen() {
             {password}
             <Button title="Hesap oluştur" onPress={submit} loading={loading} />
             {/* İşletme kaydı sektör, telefon vb. ister; sosyal hesapla yalnızca müşteri hesabı açılır. */}
-            <SocialButtons role="Customer" verb="kayıt ol" />
+            <SocialButtons verb="kayıt ol" />
           </>
         ) : step === 1 ? (
           <>

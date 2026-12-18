@@ -2,6 +2,10 @@ using Appointment.Core.Common;
 
 namespace Appointment.Core.Aggregates.Customer
 {
+    /// <summary>
+    /// Kullanıcı hesabı. Herkes önce müşteridir; işletme sahipliği (LinkedBusinessId) ve çalışanlık
+    /// (Employee.CustomerId) bu hesaba bağlıdır. Giriş bilgileri yalnızca burada tutulur.
+    /// </summary>
     public class Customer : Entity
     {
         public string Name { get; set; } = string.Empty;
@@ -9,10 +13,7 @@ namespace Appointment.Core.Aggregates.Customer
         public string PhoneCountryCode { get; set; } = "+90";
         public string MobileNo { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Doluysa bu profil bir işletme hesabının "müşteri modu"dur; işletme sahibi
-        /// tek hesapla başka işletmelerden randevu alabilir.
-        /// </summary>
+        /// <summary>Kullanıcının sahibi olduğu işletme (en fazla bir tane).</summary>
         public int? LinkedBusinessId { get; set; }
         /// <summary>İşletmelerin toplu duyurularını almak istiyor mu. Randevu bildirimlerini etkilemez.</summary>
         public bool AnnouncementsEnabled { get; set; } = true;

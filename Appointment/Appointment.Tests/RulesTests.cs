@@ -43,9 +43,9 @@ namespace Appointment.Tests
             return (await res.ReadEnvelope<BusinessServiceDto>()).Data!.No;
         }
 
-        private static async Task<int> CreateEmployeeAsync(HttpClient business, string firstName)
+        private static async Task<int> CreateEmployeeAsync(ApiFactory factory, HttpClient business, string firstName)
         {
-            var res = await business.PostJson("/api/my-business/employees", new { firstName, serviceIds = Array.Empty<int>() });
+            var res = await business.PostEmployee(factory, new { firstName, serviceIds = Array.Empty<int>() });
             Assert.Equal(HttpStatusCode.OK, res.StatusCode);
             return (await res.ReadEnvelope<EmployeeDto>()).Data!.No;
         }
@@ -68,20 +68,20 @@ namespace Appointment.Tests
             var (_, mail) = await RegisterCustomerAsync(factory);
             var client = factory.CreateClient();
 
-            var forgot = await client.PostJson("/api/auth/forgot-password", new { email = mail.ToUpperInvariant(), role = "Customer" });
+            var forgot = await client.PostJson("/api/auth/forgot-password", new { email = mail.ToUpperInvariant() });
             Assert.Equal(HttpStatusCode.OK, forgot.StatusCode);
             var code = factory.Emails.LastCodeFor(mail);
             Assert.Equal(6, code.Length);
 
-            var reset = await client.PostJson("/api/auth/reset-password", new { email = mail, role = "Customer", code, newPassword = "yeniSifre1" });
+            var reset = await client.PostJson("/api/auth/reset-password", new { email = mail, code, newPassword = "yeniSifre1" });
             Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
             var auth = (await reset.ReadEnvelope<AuthResponse>()).Data!;
             Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().WithToken(auth.Token).GetAsync("/api/customers/me")).StatusCode);
 
             // Eski şifre artık geçersiz, yenisi geçerli; kod ikinci kez kullanılamaz
-            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostJson("/api/auth/login", new { email = mail, password = "secret123", role = "Customer" })).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await client.PostJson("/api/auth/login", new { email = mail, password = "yeniSifre1", role = "Customer" })).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostJson("/api/auth/reset-password", new { email = mail, role = "Customer", code, newPassword = "baskaSifre1" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostJson("/api/auth/login", new { email = mail, password = "secret123" })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostJson("/api/auth/login", new { email = mail, password = "yeniSifre1" })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostJson("/api/auth/reset-password", new { email = mail, code, newPassword = "baskaSifre1" })).StatusCode);
         }
 
         [Fact]
@@ -91,20 +91,18 @@ namespace Appointment.Tests
             var (_, mail) = await RegisterCustomerAsync(factory);
             var client = factory.CreateClient();
 
-            var unknown = await client.PostJson("/api/auth/forgot-password", new { email = "yok@test.com", role = "Customer" });
-            var known = await client.PostJson("/api/auth/forgot-password", new { email = mail, role = "Customer" });
+            var unknown = await client.PostJson("/api/auth/forgot-password", new { email = "yok@test.com" });
+            var known = await client.PostJson("/api/auth/forgot-password", new { email = mail });
             Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
             Assert.Equal(await MessageOf(unknown), await MessageOf(known));
             Assert.Single(factory.Emails.Sent);
 
-            // Aynı e-posta işletme rolünde kayıtlı değil: e-posta gitmez
-            await client.PostJson("/api/auth/forgot-password", new { email = mail, role = "Business" });
             // 60 saniye içinde tekrar istek yeni e-posta üretmez
-            await client.PostJson("/api/auth/forgot-password", new { email = mail, role = "Customer" });
+            await client.PostJson("/api/auth/forgot-password", new { email = mail });
             Assert.Single(factory.Emails.Sent);
 
             factory.Clock.Advance(TimeSpan.FromMinutes(2));
-            await client.PostJson("/api/auth/forgot-password", new { email = mail, role = "Customer" });
+            await client.PostJson("/api/auth/forgot-password", new { email = mail });
             Assert.Equal(2, factory.Emails.Sent.Count);
         }
 
@@ -115,16 +113,16 @@ namespace Appointment.Tests
             var (_, mail) = await RegisterCustomerAsync(factory);
             var client = factory.CreateClient();
             Task<HttpResponseMessage> Reset(string code) =>
-                client.PostJson("/api/auth/reset-password", new { email = mail, role = "Customer", code, newPassword = "yeniSifre1" });
+                client.PostJson("/api/auth/reset-password", new { email = mail, code, newPassword = "yeniSifre1" });
 
             // Süresi dolan kod
-            await client.PostJson("/api/auth/forgot-password", new { email = mail, role = "Customer" });
+            await client.PostJson("/api/auth/forgot-password", new { email = mail });
             var expired = factory.Emails.LastCodeFor(mail);
             factory.Clock.Advance(TimeSpan.FromMinutes(16));
             Assert.Equal(HttpStatusCode.BadRequest, (await Reset(expired)).StatusCode);
 
             // 5 yanlış denemeden sonra doğru kod da kabul edilmez
-            await client.PostJson("/api/auth/forgot-password", new { email = mail, role = "Customer" });
+            await client.PostJson("/api/auth/forgot-password", new { email = mail });
             var code = factory.Emails.LastCodeFor(mail);
             Assert.NotEqual(expired, code);
             var wrong = code == "000000" ? "111111" : "000000";
@@ -133,25 +131,25 @@ namespace Appointment.Tests
             Assert.Equal(HttpStatusCode.BadRequest, (await Reset(code)).StatusCode);
 
             // Kısa şifre doğrulamadan geçmez
-            var shortPassword = await client.PostJson("/api/auth/reset-password", new { email = mail, role = "Customer", code, newPassword = "123" });
+            var shortPassword = await client.PostJson("/api/auth/reset-password", new { email = mail, code, newPassword = "123" });
             Assert.Equal(HttpStatusCode.BadRequest, shortPassword.StatusCode);
         }
 
         [Fact]
-        public async Task Business_reset_also_updates_linked_customer_profile()
+        public async Task Business_owner_resets_the_single_account_password()
         {
             using var factory = new ApiFactory();
             var (business, _, mail) = await RegisterBusinessAsync(factory);
-            Assert.Equal(HttpStatusCode.OK, (await business.PostAsync("/api/auth/switch-role", null)).StatusCode); // müşteri profili oluşur
             var client = factory.CreateClient();
 
-            await client.PostJson("/api/auth/forgot-password", new { email = mail, role = "Business" });
-            var reset = await client.PostJson("/api/auth/reset-password", new { email = mail, role = "Business", code = factory.Emails.LastCodeFor(mail), newPassword = "yeniSifre1" });
+            await client.PostJson("/api/auth/forgot-password", new { email = mail });
+            var reset = await client.PostJson("/api/auth/reset-password", new { email = mail, code = factory.Emails.LastCodeFor(mail), newPassword = "yeniSifre1" });
             Assert.Equal("Business", (await reset.ReadEnvelope<AuthResponse>()).Data!.User.Role);
 
-            Assert.Equal(HttpStatusCode.OK, (await client.PostJson("/api/auth/login", new { email = mail, password = "yeniSifre1", role = "Business" })).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await client.PostJson("/api/auth/login", new { email = mail, password = "yeniSifre1", role = "Customer" })).StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostJson("/api/auth/login", new { email = mail, password = "secret123", role = "Customer" })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostJson("/api/auth/login", new { email = mail, password = "yeniSifre1" })).StatusCode);
+            // Müşteri moduna geçiş için ayrı şifre yoktur
+            Assert.Equal(HttpStatusCode.OK, (await business.PostJson("/api/auth/switch-mode", new { role = "Customer" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostJson("/api/auth/login", new { email = mail, password = "secret123" })).StatusCode);
         }
 
         // ---------- Randevu tarih kuralları ----------
@@ -282,10 +280,10 @@ namespace Appointment.Tests
             var (business, businessId, _) = await RegisterBusinessAsync(factory);
             var (otherBusiness, _, _) = await RegisterBusinessAsync(factory);
             var serviceId = await CreateServiceAsync(business); // 350 ₺
-            var employee = await business.PostJson("/api/my-business/employees", new { firstName = "Ali", commissionRate = 40, serviceIds = Array.Empty<int>() });
+            var employee = await business.PostEmployee(factory, new { firstName = "Ali", commissionRate = 40, serviceIds = Array.Empty<int>() });
             var ali = (await employee.ReadEnvelope<EmployeeDto>()).Data!;
             Assert.Equal(40, ali.CommissionRate);
-            Assert.Equal(HttpStatusCode.BadRequest, (await business.PostJson("/api/my-business/employees", new { firstName = "X", commissionRate = 140 })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await business.PostEmployee(factory, new { firstName = "X", commissionRate = 140 })).StatusCode);
             var (customer, _) = await RegisterCustomerAsync(factory);
 
             async Task<int> Book(string hour)
@@ -364,8 +362,8 @@ namespace Appointment.Tests
             using var factory = new ApiFactory();
             var (business, businessId, _) = await RegisterBusinessAsync(factory);
             var serviceId = await CreateServiceAsync(business, duration: 30);
-            var ali = await CreateEmployeeAsync(business, "Ali");
-            var veli = await CreateEmployeeAsync(business, "Veli");
+            var ali = await CreateEmployeeAsync(factory, business, "Ali");
+            var veli = await CreateEmployeeAsync(factory, business, "Veli");
             var (customer, _) = await RegisterCustomerAsync(factory);
 
             var add = await business.PostJson($"/api/my-business/employees/{ali}/time-offs", new { date = Tuesday, startHour = "13:00", endHour = "15:00", note = "Banka" });
@@ -407,7 +405,7 @@ namespace Appointment.Tests
             var (business, businessId, _) = await RegisterBusinessAsync(factory);
             var (otherBusiness, _, _) = await RegisterBusinessAsync(factory);
             var serviceId = await CreateServiceAsync(business, duration: 30);
-            var ali = await CreateEmployeeAsync(business, "Ali");
+            var ali = await CreateEmployeeAsync(factory, business, "Ali");
             var (customer, _) = await RegisterCustomerAsync(factory);
             Task<HttpResponseMessage> Add(string date, string start, string end) =>
                 business.PostJson($"/api/my-business/employees/{ali}/time-offs", new { date, startHour = start, endHour = end });

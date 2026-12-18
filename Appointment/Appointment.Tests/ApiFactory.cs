@@ -121,6 +121,26 @@ namespace Appointment.Tests
         public static Task<HttpResponseMessage> PutJson(this HttpClient client, string url, object body) =>
             client.PutAsJsonAsync(url, body, ApiFactory.Json);
 
+        /// <summary>
+        /// Ekibe çalışan ekler. Ekibe onaysız kimse giremediği için: işletme rastgele bir e-postayı davet eder,
+        /// o e-postayla bir kullanıcı kayıt olur ve daveti kabul eder. Çalışanın son hâlini (GET yanıtı) döner.
+        /// </summary>
+        public static async Task<HttpResponseMessage> PostEmployee(this HttpClient business, ApiFactory factory, object body)
+        {
+            var node = JsonSerializer.SerializeToNode(body, ApiFactory.Json)!.AsObject();
+            var email = $"emp-{Guid.NewGuid():N}@test.com";
+            node["email"] = email;
+            var res = await business.PostJson("/api/my-business/employees", node);
+            if (!res.IsSuccessStatusCode) return res;
+
+            var id = (await res.ReadEnvelope<Appointment.Service.DTOs.EmployeeDto>()).Data!.No;
+            var register = await factory.CreateClient().PostJson("/api/auth/register/customer",
+                new { name = "Çalışan Kişi", email, mobileNo = "5550001122", password = "calisan123" });
+            var token = (await register.ReadEnvelope<Appointment.Service.DTOs.AuthResponse>()).Data!.Token;
+            (await factory.CreateClient().WithToken(token).PostAsync($"/api/account/invites/{id}/accept", null)).EnsureSuccessStatusCode();
+            return await business.GetAsync($"/api/my-business/employees/{id}");
+        }
+
         public static HttpClient WithToken(this HttpClient client, string token)
         {
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

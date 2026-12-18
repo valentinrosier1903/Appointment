@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { api, type ExternalProvider, type ExternalProviderInfo, type Role } from '@/api';
+import { api, type ExternalProvider, type ExternalProviderInfo } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { getGoogleIdToken, type SocialTokenResult } from '@/auth/google-sign-in';
 import { FacebookLogo, GoogleLogo } from '@/components/brand-logos';
@@ -36,9 +36,9 @@ const FACEBOOK_REQUEST = isInsecureWeb
 /**
  * Google / Facebook ile giriş.
  * Akış: sağlayıcıdan token alınır (Google: id_token, Facebook: access_token) → POST /api/auth/external
- * → API token'ı doğrular ve kendi oturum token'ını döner. `role` hangi hesap türüyle girileceğini belirler.
+ * → API token'ı doğrular ve kendi oturum token'ını döner.
  */
-export function SocialButtons({ role, verb = 'giriş yap' }: { role: Role; verb?: string }) {
+export function SocialButtons({ verb = 'giriş yap' }: { verb?: string }) {
   const { colors } = useTheme();
   const { externalLogin } = useAuth();
   const [providers, setProviders] = useState<ExternalProviderInfo[] | null>(null);
@@ -74,7 +74,7 @@ export function SocialButtons({ role, verb = 'giriş yap' }: { role: Role; verb?
       const result = id === 'Google' ? await getGoogleIdToken() : await getFacebookToken();
       if (result.status === 'unavailable') notify(`${id} ile giriş`, result.message);
       // Başarılıysa oturum açılır ve kök yönlendirme ana ekrana götürür.
-      if (result.status === 'success') await externalLogin(id, result.token, role);
+      if (result.status === 'success') await externalLogin(id, result.token);
     } catch (e) {
       notify(`${id} ile giriş yapılamadı`, errorMessage(e));
     } finally {

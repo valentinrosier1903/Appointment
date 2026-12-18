@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { ArrowLeftRight, Moon, Smartphone, Sun } from 'lucide-react-native';
+import { ArrowLeftRight, Briefcase, MailPlus, Moon, Smartphone, Store, Sun, User } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
-import { ApiError } from '@/api/client';
+import type { AuthMode, Role } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { errorMessage } from '@/hooks/use-api';
+import { useNotifications } from '@/notifications';
 import { useTheme, type ThemePreference } from '@/theme';
-import { AppText, confirm, IconButton, ListGroup, ListRow, notify, Section, Segmented } from './ui';
+import { AppText, IconButton, ListGroup, ListRow, notify, Section, Segmented, Sheet, type LucideIcon } from './ui';
 
 /** Görünüm: Sistem / Açık / Koyu. Seçim cihazda saklanır. */
 export function ThemeSection() {
@@ -35,60 +36,94 @@ export function ThemeSection() {
   );
 }
 
-/** Aynı e-postayla ayrı bir müşteri hesabı var; geçiş için önce bağlanması gerekir. */
-export const needsLink = (e: unknown) => e instanceof ApiError && e.status === 409;
+const MODE_ICON: Record<Role, LucideIcon> = { Business: Store, Employee: Briefcase, Customer: User };
+const SWITCH_LABEL: Record<Role, string> = { Business: 'İşletme moduna geç', Employee: 'Çalışan moduna geç', Customer: 'Müşteri moduna geç' };
+
+const modeTitle = (m: AuthMode) => (m.role === 'Customer' ? 'Müşteri modu' : m.name);
+const modeSubtitle = (m: AuthMode) =>
+  m.role === 'Customer' ? 'Aynı hesapla başka işletmelerden randevu alın' : m.role === 'Business' ? 'İşletmeniz: randevuları ve ekibi yönetin' : 'Çalıştığınız işletme: randevularınızı görün';
 
 /**
- * İşletme ↔ müşteri modu geçişi.
- * İşletme hesabı her zaman müşteri moduna geçebilir (profil ilk geçişte oluşturulur);
- * müşteri yalnızca bir işletmeye bağlıysa (canSwitchRole) işletme moduna dönebilir.
+ * Tek hesabın modları arasında geçiş: müşteri, sahibi olduğu işletme ve çalıştığı işletmeler.
+ * Yeniden giriş gerekmez; mod değişince alan koruması (layout) doğru sekmelere yönlendirir.
  */
-export function useRoleSwitch() {
-  const { user, switchRole } = useAuth();
+export function useModeSwitch() {
+  const { user, switchMode } = useAuth();
   const [loading, setLoading] = useState(false);
-  const toCustomer = user?.role === 'Business';
-  const available = !!user && user.role !== 'Employee' && (toCustomer || user.canSwitchRole === true);
+  const others = (user?.modes ?? []).filter((m) => m.role !== user?.role || m.id !== user?.id);
 
-  async function run() {
-    if (
-      toCustomer &&
-      !(await confirm('Müşteri moduna geç', 'Diğer işletmelerden randevu alabilmeniz için işletme hesabınıza bağlı bir müşteri profili kullanılır. İstediğiniz zaman işletme moduna dönebilirsiniz.', 'Geç'))
-    )
-      return;
+  async function run(mode: AuthMode) {
     setLoading(true);
     try {
-      await switchRole();
-      // Rol değişince alan koruması (layout) doğru sekmelere yönlendirir.
+      await switchMode(mode.role, mode.id);
     } catch (e) {
+      notify('Geçiş yapılamadı', errorMessage(e));
+    } finally {
       setLoading(false);
-      if (toCustomer && needsLink(e)) router.push('/link-customer');
-      else notify('Geçiş yapılamadı', errorMessage(e));
     }
   }
 
-  return { available, toCustomer, loading, run };
+  return { others, loading, run };
 }
 
-/** Ekran başlığındaki ikonlu hızlı geçiş. */
+/** Ekran başlığındaki ikonlu hızlı geçiş: tek seçenek varsa doğrudan geçer, fazlaysa listeyi açar. */
 export function RoleSwitchButton() {
-  const { available, toCustomer, loading, run } = useRoleSwitch();
-  if (!available) return null;
-  return <IconButton icon={ArrowLeftRight} label={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'} onPress={run} disabled={loading} />;
+  const { others, loading, run } = useModeSwitch();
+  const [open, setOpen] = useState(false);
+  if (others.length === 0) return null;
+  const single = others.length === 1 ? others[0] : null;
+  return (
+    <>
+      <IconButton icon={ArrowLeftRight} label={single ? SWITCH_LABEL[single.role] : 'Mod değiştir'} onPress={() => (single ? void run(single) : setOpen(true))} disabled={loading} />
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Mod değiştir">
+        <ListGroup>
+          {others.map((m) => (
+            <ListRow
+              key={`${m.role}-${m.id}`}
+              icon={MODE_ICON[m.role]}
+              title={modeTitle(m)}
+              subtitle={modeSubtitle(m)}
+              onPress={() => {
+                setOpen(false);
+                void run(m);
+              }}
+            />
+          ))}
+        </ListGroup>
+      </Sheet>
+    </>
+  );
 }
 
+/** Profil / ayarlar ekranındaki bölüm: diğer modlar, bekleyen ekip davetleri ve (işletmesi yoksa) işletme açma. */
 export function RoleSwitchSection() {
   const { colors } = useTheme();
-  const { available, toCustomer, loading, run } = useRoleSwitch();
-  if (!available) return null;
+  const { user } = useAuth();
+  const { inviteCount } = useNotifications();
+  const { others, loading, run } = useModeSwitch();
+  if (!user) return null;
+  const canOpenBusiness = !user.modes.some((m) => m.role === 'Business');
+  if (others.length === 0 && inviteCount === 0 && !canOpenBusiness) return null;
   return (
-    <ListGroup>
-      <ListRow
-        icon={ArrowLeftRight}
-        title={toCustomer ? 'Müşteri moduna geç' : 'İşletme moduna geç'}
-        subtitle={toCustomer ? 'Aynı hesapla başka işletmelerden randevu alın' : 'Randevularınızı ve ekibinizi yönetin'}
-        onPress={loading ? undefined : run}
-        right={loading ? <ActivityIndicator color={colors.accent} /> : undefined}
-      />
-    </ListGroup>
+    <Section title="Modlarım">
+      <ListGroup>
+        {inviteCount > 0 ? (
+          <ListRow icon={MailPlus} title="Ekip davetleri" subtitle={`${inviteCount} işletme sizi ekibine davet etti`} onPress={() => router.push('/invites')} />
+        ) : null}
+        {others.map((m) => (
+          <ListRow
+            key={`${m.role}-${m.id}`}
+            icon={MODE_ICON[m.role]}
+            title={m.role === 'Customer' ? SWITCH_LABEL.Customer : `${m.name}`}
+            subtitle={modeSubtitle(m)}
+            onPress={loading ? undefined : () => void run(m)}
+            right={loading ? <ActivityIndicator color={colors.accent} /> : undefined}
+          />
+        ))}
+        {canOpenBusiness ? (
+          <ListRow icon={Store} title="İşletme hesabı aç" subtitle="Bu hesapla kendi işletmenizin randevularını yönetin" onPress={() => router.push('/open-business')} />
+        ) : null}
+      </ListGroup>
+    </Section>
   );
 }
