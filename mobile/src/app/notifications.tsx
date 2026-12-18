@@ -2,7 +2,7 @@ import { Redirect, router } from 'expo-router';
 import { useEffect } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { api, type AppNotification } from '@/api';
+import { api, type AppNotification, type Role } from '@/api';
 import { useAuth } from '@/auth/auth-context';
 import { AppText, Button, Card, EmptyState, ErrorBanner, InfoNote, LoadingView, Screen, ScreenHeader, Tag } from '@/components/ui';
 import { useApi } from '@/hooks/use-api';
@@ -11,14 +11,20 @@ import { spacing, useTheme } from '@/theme';
 import { formatDateTime } from '@/utils/format';
 import { goBack } from '@/utils/links';
 
-/** Her iki rolde ortak olduğu için rol gruplarının dışında durur. */
+const EMPTY: Record<Role, string> = {
+  Business: 'Bildirim yok. Yeni randevu talepleri ve müşteri iptalleri burada görünür.',
+  Customer: 'Bildirim yok. Randevu onayları, iptaller ve işletme duyuruları burada görünür.',
+  Employee: 'Bildirim yok. Size alınan randevular ve iptaller burada görünür.',
+};
+
+/** Tüm rollerde ortak olduğu için rol gruplarının dışında durur. */
 export default function NotificationsScreen() {
   const { user } = useAuth();
   if (!user) return <Redirect href="/login" />;
-  return <NotificationList business={user.role === 'Business'} />;
+  return <NotificationList role={user.role} />;
 }
 
-function NotificationList({ business }: { business: boolean }) {
+function NotificationList({ role }: { role: Role }) {
   const { colors } = useTheme();
   const { markAllRead, pushStatus } = useNotifications();
   const { data, loading, error, refreshing, refresh, reload } = useApi(() => api.notifications.list());
@@ -50,9 +56,7 @@ function NotificationList({ business }: { business: boolean }) {
           <LoadingView />
         ) : !data?.length ? (
           error ? null : (
-            <EmptyState
-              message={business ? 'Bildirim yok. Yeni randevu talepleri ve müşteri iptalleri burada görünür.' : 'Bildirim yok. Randevu onayları, iptaller ve işletme duyuruları burada görünür.'}
-            />
+            <EmptyState message={EMPTY[role]} />
           )
         ) : (
           data.map((n) => <NotificationRow key={n.no} notification={n} />)

@@ -1,7 +1,9 @@
+import { router } from 'expo-router';
 import { ArrowLeftRight, Moon, Smartphone, Sun } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
+import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
 import { errorMessage } from '@/hooks/use-api';
 import { useTheme, type ThemePreference } from '@/theme';
@@ -33,6 +35,9 @@ export function ThemeSection() {
   );
 }
 
+/** Aynı e-postayla ayrı bir müşteri hesabı var; geçiş için önce bağlanması gerekir. */
+export const needsLink = (e: unknown) => e instanceof ApiError && e.status === 409;
+
 /**
  * İşletme ↔ müşteri modu geçişi.
  * İşletme hesabı her zaman müşteri moduna geçebilir (profil ilk geçişte oluşturulur);
@@ -42,7 +47,7 @@ export function useRoleSwitch() {
   const { user, switchRole } = useAuth();
   const [loading, setLoading] = useState(false);
   const toCustomer = user?.role === 'Business';
-  const available = !!user && (toCustomer || user.canSwitchRole === true);
+  const available = !!user && user.role !== 'Employee' && (toCustomer || user.canSwitchRole === true);
 
   async function run() {
     if (
@@ -55,8 +60,9 @@ export function useRoleSwitch() {
       await switchRole();
       // Rol değişince alan koruması (layout) doğru sekmelere yönlendirir.
     } catch (e) {
-      notify('Geçiş yapılamadı', errorMessage(e));
       setLoading(false);
+      if (toCustomer && needsLink(e)) router.push('/link-customer');
+      else notify('Geçiş yapılamadı', errorMessage(e));
     }
   }
 

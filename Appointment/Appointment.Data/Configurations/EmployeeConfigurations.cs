@@ -14,6 +14,11 @@ namespace Appointment.Data.Configurations
             builder.Property(b => b.LastName).HasMaxLength(100);
             builder.Property(b => b.CommissionRate).HasPrecision(5, 2);
             builder.Ignore(b => b.FullName);
+            builder.Ignore(b => b.HasAccess);
+            builder.Property(b => b.LoginEmail).HasMaxLength(200);
+            builder.HasIndex(b => b.LoginEmail).IsUnique();
+            builder.Property(b => b.InviteCodeHash).HasMaxLength(64);
+            builder.HasIndex(b => b.InviteCodeHash).IsUnique();
 
             builder.HasOne(e => e.EmployeePermission)
                    .WithOne()

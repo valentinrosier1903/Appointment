@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Appointment.API.Infrastructure;
 using Appointment.API.Models;
+using Appointment.Core.Common;
 using Appointment.Service;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -68,6 +69,13 @@ builder.Services
                 if (context.HttpContext.Request.Path.StartsWithSegments(NotificationHub.Path))
                     context.Token = context.Request.Query["access_token"].FirstOrDefault() ?? context.Token;
                 return Task.CompletedTask;
+            },
+            // Erişimi kapatılan ya da silinen çalışan, token'ının süresi dolmadan da içeri alınmaz.
+            OnTokenValidated = async context =>
+            {
+                if (context.Principal!.GetRole() != UserRoles.Employee) return;
+                var access = context.HttpContext.RequestServices.GetRequiredService<Appointment.Service.Interfaces.IEmployeeAccessService>();
+                if (!await access.IsActiveAsync(context.Principal!.GetUserId())) context.Fail("Çalışan erişimi kapalı.");
             },
             OnChallenge = async context =>
             {

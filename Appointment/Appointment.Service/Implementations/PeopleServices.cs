@@ -19,6 +19,7 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<EmployeeTimeOff> _timeOffRepository;
         private readonly IRepository<BusinessAppointment> _appointmentRepository;
         private readonly IAppClock _clock;
+        private readonly IEmployeeAccessService _access;
 
         public EmployeeService(
             IRepository<Employee> employeeRepository,
@@ -26,8 +27,10 @@ namespace Appointment.Service.Implementations
             IRepository<BusinessService> serviceRepository,
             IRepository<EmployeeTimeOff> timeOffRepository,
             IRepository<BusinessAppointment> appointmentRepository,
-            IAppClock clock)
+            IAppClock clock,
+            IEmployeeAccessService access)
         {
+            _access = access;
             _employeeRepository = employeeRepository;
             _employeeServiceRepository = employeeServiceRepository;
             _serviceRepository = serviceRepository;
@@ -80,6 +83,8 @@ namespace Appointment.Service.Implementations
         public async Task DeleteEmployeeAsync(int businessId, int employeeId)
         {
             var employee = await GetOwnedAsync(businessId, employeeId);
+            // Girişi ve bildirimleri hemen kapanır; e-postası başka bir işletmede yeniden kullanılabilir.
+            await _access.RevokeAsync(businessId, employeeId);
             await _employeeRepository.DeleteAsync(employee);
         }
 

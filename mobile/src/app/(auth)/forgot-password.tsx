@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Lock, Mail, Store, User } from 'lucide-react-native';
+import { Lock, Mail, Store, User, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
@@ -22,7 +22,7 @@ export default function ForgotPasswordScreen() {
   const { colors } = useTheme();
   const { resetPassword } = useAuth();
   const params = useLocalSearchParams<{ role?: string; email?: string }>();
-  const [role, setRole] = useState<Role>(params.role === 'Business' ? 'Business' : 'Customer');
+  const [role, setRole] = useState<Role>(params.role === 'Business' || params.role === 'Employee' ? params.role : 'Customer');
   const [email, setEmail] = useState(params.email ?? '');
   const [step, setStep] = useState<Step>('request');
   const [code, setCode] = useState('');
@@ -104,6 +104,7 @@ export default function ForgotPasswordScreen() {
                 options={[
                   { value: 'Customer', label: 'Müşteri', icon: User },
                   { value: 'Business', label: 'İşletme', icon: Store },
+                  { value: 'Employee', label: 'Çalışan', icon: Users },
                 ]}
               />
               <TextField

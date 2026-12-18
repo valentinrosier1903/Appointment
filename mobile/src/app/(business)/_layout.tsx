@@ -1,11 +1,12 @@
 import { Redirect, Stack } from 'expo-router';
 
 import { useAuth } from '@/auth/auth-context';
+import { homeOf } from '@/utils/home';
 
 export default function BusinessLayout() {
   const { user } = useAuth();
   if (!user) return <Redirect href="/login" />;
-  if (user.role !== 'Business') return <Redirect href="/(customer)/(tabs)" />;
+  if (user.role !== 'Business') return <Redirect href={homeOf(user.role)} />;
 
   // Başlıkları ekranlar ScreenHeader ile kendileri çizer.
   return (

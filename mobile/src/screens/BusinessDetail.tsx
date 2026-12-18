@@ -24,6 +24,7 @@ import {
   ServiceRow,
   type LucideIcon,
 } from '@/components/ui';
+import { needsLink } from '@/components/preferences';
 import { errorMessage, useApi } from '@/hooks/use-api';
 import { radius, spacing, useTheme } from '@/theme';
 import { dayName, formatDuration, formatPrice, formatTime } from '@/utils/format';
@@ -74,8 +75,9 @@ export function BusinessDetail({ businessId }: { businessId: number }) {
     try {
       await switchRole();
     } catch (e) {
-      notify('Müşteri moduna geçilemedi', errorMessage(e));
       setSwitching(false);
+      if (needsLink(e)) router.push('/link-customer');
+      else notify('Müşteri moduna geçilemedi', errorMessage(e));
     }
   }
 
@@ -87,7 +89,7 @@ export function BusinessDetail({ businessId }: { businessId: number }) {
     <BottomActionBar>
       <Button title="Giriş yapıp randevu al" onPress={logIn} />
     </BottomActionBar>
-  ) : user.id !== b.no ? (
+  ) : user.role === 'Business' && user.id !== b.no ? (
     <BottomActionBar>
       <Button title="Müşteri modunda randevu al" loading={switching} onPress={() => void becomeCustomer()} />
     </BottomActionBar>

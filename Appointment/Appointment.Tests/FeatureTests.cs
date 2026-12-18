@@ -157,6 +157,36 @@ namespace Appointment.Tests
             Assert.Equal(HttpStatusCode.BadRequest, (await plain.PostAsync("/api/auth/switch-role", null)).StatusCode);
         }
 
+        [Fact]
+        public async Task Business_links_existing_customer_account_with_its_password()
+        {
+            var (business, auth, mail) = await RegisterBusinessAsync("Bağlantı Kuaför");
+            var register = await _factory.CreateClient().PostJson("/api/auth/register/customer", new
+            {
+                name = "Elif K.", email = mail, phoneCountryCode = "+90", mobileNo = "5321112233", password = "musteri123"
+            });
+            var customerAuth = (await register.ReadEnvelope<AuthResponse>()).Data!;
+            var customer = _factory.CreateClient().WithToken(customerAuth.Token);
+            Assert.False(customerAuth.User.CanSwitchRole);
+
+            // Ayrı hesap varken geçiş olmaz; müşteri hesabının şifresi olmadan bağlanamaz
+            Assert.Equal(HttpStatusCode.Conflict, (await business.PostAsync("/api/auth/switch-role", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await business.PostJson("/api/auth/link-customer", new { password = "secret123" })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await customer.PostAsync("/api/auth/switch-role", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await customer.PostJson("/api/auth/link-customer", new { password = "musteri123" })).StatusCode);
+
+            var linked = (await (await business.PostJson("/api/auth/link-customer", new { password = "musteri123" })).ReadEnvelope<AuthResponse>()).Data!;
+            Assert.Equal(customerAuth.User.Id, linked.User.Id);
+            Assert.True(linked.User.CanSwitchRole);
+
+            // Artık iki yönde de şifresiz geçilir
+            var toCustomer = (await (await business.PostAsync("/api/auth/switch-role", null)).ReadEnvelope<AuthResponse>()).Data!;
+            Assert.Equal(customerAuth.User.Id, toCustomer.User.Id);
+            var back = (await (await customer.PostAsync("/api/auth/switch-role", null)).ReadEnvelope<AuthResponse>()).Data!;
+            Assert.Equal(auth.User.Id, back.User.Id);
+            Assert.Equal(HttpStatusCode.Conflict, (await business.PostJson("/api/auth/link-customer", new { password = "musteri123" })).StatusCode);
+        }
+
         private Task<HttpResponseMessage> External(string provider, string token, string role = "Customer") =>
             _factory.CreateClient().PostJson("/api/auth/external", new { provider, token, role });
 

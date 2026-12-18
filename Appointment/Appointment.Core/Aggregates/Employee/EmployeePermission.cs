@@ -9,5 +9,6 @@ namespace Appointment.Core.Aggregates.Employee
         public bool GainSee { get; set; }         // Kazanç, kasa, borç, alacak görebilir
         public bool AppointmentsSee { get; set; } // Tüm randevuları görebilir
         public bool AddedCustomer { get; set; }   // Müşteri ekleyebilir
+        public bool AppointmentsManage { get; set; } // Kendi randevularını onaylayabilir, iptal edip tamamlayabilir
     }
 }

@@ -19,6 +19,7 @@ namespace Appointment.API.Controllers
         private readonly IBusinessServicesService _servicesService;
         private readonly IBusinessWorkDateHourService _workHourService;
         private readonly IEmployeeService _employeeService;
+        private readonly IEmployeeAccessService _employeeAccess;
         private readonly IBusinessCustomerService _customerService;
         private readonly IAppointmentService _appointmentService;
 
@@ -27,6 +28,7 @@ namespace Appointment.API.Controllers
             IBusinessServicesService servicesService,
             IBusinessWorkDateHourService workHourService,
             IEmployeeService employeeService,
+            IEmployeeAccessService employeeAccess,
             IBusinessCustomerService customerService,
             IAppointmentService appointmentService)
         {
@@ -34,6 +36,7 @@ namespace Appointment.API.Controllers
             _servicesService = servicesService;
             _workHourService = workHourService;
             _employeeService = employeeService;
+            _employeeAccess = employeeAccess;
             _customerService = customerService;
             _appointmentService = appointmentService;
         }
@@ -122,6 +125,19 @@ namespace Appointment.API.Controllers
         {
             await _employeeService.DeleteEmployeeAsync(BusinessId, employeeId);
             return ServiceResponse<bool>.Ok(true, "Çalışan silindi.");
+        }
+
+        /// <summary>Çalışan için 7 gün geçerli davet kodu üretir. Kod yalnızca bu yanıtta görünür.</summary>
+        [HttpPost("employees/{employeeId:int}/invite")]
+        public async Task<ServiceResponse<EmployeeInviteDto>> InviteEmployee(int employeeId) =>
+            ServiceResponse<EmployeeInviteDto>.Ok(await _employeeAccess.InviteAsync(BusinessId, employeeId), "Davet kodu hazır.");
+
+        /// <summary>Çalışanın uygulamaya girişini ve bekleyen davetini kapatır.</summary>
+        [HttpDelete("employees/{employeeId:int}/access")]
+        public async Task<ServiceResponse<bool>> RevokeEmployeeAccess(int employeeId)
+        {
+            await _employeeAccess.RevokeAsync(BusinessId, employeeId);
+            return ServiceResponse<bool>.Ok(true, "Çalışanın erişimi kapatıldı.");
         }
 
         /// <summary>Çalışanın izin (off) saatleri. from verilmezse bugünden itibaren.</summary>

@@ -28,7 +28,7 @@ function RootNavigator() {
 function ThemedApp() {
   const { user } = useAuth();
   return (
-    <ThemeProvider mode={user?.role === 'Business' ? 'business' : 'customer'}>
+    <ThemeProvider mode={user && user.role !== 'Customer' ? 'business' : 'customer'}>
       <ThemedNavigation />
     </ThemeProvider>
   );

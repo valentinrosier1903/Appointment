@@ -11,6 +11,15 @@ namespace Appointment.Core.Common
         public string? Platform { get; set; }
         public int? BusinessId { get; set; }
         public int? CustomerId { get; set; }
+        public int? EmployeeId { get; set; }
         public DateTime LastSeenAt { get; set; }
+
+        /// <summary>Telefonun bu roldeki hesabı; o rolde bağlı değilse null.</summary>
+        public int? UserIdFor(string role) => role switch
+        {
+            UserRoles.Business => BusinessId,
+            UserRoles.Employee => EmployeeId,
+            _ => CustomerId
+        };
     }
 }

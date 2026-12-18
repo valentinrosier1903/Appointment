@@ -7,6 +7,37 @@ namespace Appointment.Service.DTOs
         public bool GainSee { get; set; }
         public bool AppointmentsSee { get; set; }
         public bool AddedCustomer { get; set; }
+        /// <summary>Kendi randevularını onaylayabilir, iptal edip tamamlayabilir.</summary>
+        public bool AppointmentsManage { get; set; }
+    }
+
+    /// <summary>Çalışanın uygulamaya giriş durumu.</summary>
+    public enum EmployeeAccess
+    {
+        None,
+        /// <summary>Davet kodu üretildi, henüz kullanılmadı (süresi dolmuş olabilir).</summary>
+        Invited,
+        Active
+    }
+
+    /// <summary>Kod yalnızca üretildiği anda görünür; saklanmaz.</summary>
+    public class EmployeeInviteDto
+    {
+        public string Code { get; set; } = string.Empty;
+        /// <summary>UTC.</summary>
+        public DateTime ExpiresAt { get; set; }
+    }
+
+    /// <summary>Giriş yapmış çalışanın kendi görünümü.</summary>
+    public class EmployeeProfileDto
+    {
+        public int No { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? MobileNo { get; set; }
+        public int BusinessId { get; set; }
+        public string BusinessName { get; set; } = string.Empty;
+        public EmployeePermissionDto Permission { get; set; } = new();
     }
 
     public class EmployeeSummaryDto
@@ -36,6 +67,10 @@ namespace Appointment.Service.DTOs
         public decimal CommissionRate { get; set; }
         public List<int> ServiceIds { get; set; } = new();
         public EmployeePermissionDto Permission { get; set; } = new();
+        public EmployeeAccess Access { get; set; }
+        public string? LoginEmail { get; set; }
+        /// <summary>UTC.</summary>
+        public DateTime? InviteExpiresAt { get; set; }
     }
 
     public class SaveEmployeeRequest

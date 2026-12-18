@@ -3,7 +3,7 @@ namespace Appointment.Core.Common
     /// <summary>"Şifremi unuttum" akışında e-postayla gönderilen tek kullanımlık kod.</summary>
     public class PasswordResetCode : Entity
     {
-        /// <summary>UserRoles.Business veya UserRoles.Customer.</summary>
+        /// <summary>UserRoles içindeki değerlerden biri.</summary>
         public string Role { get; set; } = string.Empty;
         public int UserId { get; set; }
         /// <summary>Kodun kendisi saklanmaz; yalnızca hash'i tutulur.</summary>

@@ -101,7 +101,7 @@ namespace Appointment.Service.Implementations
         {
             var existing = await _devices.Query().FirstOrDefaultAsync(d => d.Token == request.Token);
             var device = existing ?? new PushDevice { Token = request.Token };
-            (device.BusinessId, device.CustomerId) = await GetProfilesAsync(role, userId);
+            (device.BusinessId, device.CustomerId, device.EmployeeId) = await GetProfilesAsync(role, userId);
             device.Platform = request.Platform;
             device.LastSeenAt = _timeProvider.GetUtcNow().UtcDateTime;
             if (existing is null) await _devices.AddAsync(device);
@@ -111,7 +111,7 @@ namespace Appointment.Service.Implementations
         public async Task RemoveAsync(string role, int userId, string token)
         {
             var device = await _devices.Query().FirstOrDefaultAsync(d => d.Token == token);
-            if (device is null || (role == UserRoles.Business ? device.BusinessId : device.CustomerId) != userId) return;
+            if (device is null || device.UserIdFor(role) != userId) return;
             await _devices.DeleteAsync(device);
         }
 
@@ -125,17 +125,21 @@ namespace Appointment.Service.Implementations
         public Task<List<PushDevice>> GetForAsync(string role, IReadOnlyCollection<int> userIds)
         {
             var devices = _devices.Query().AsNoTracking();
-            return (role == UserRoles.Business
-                ? devices.Where(d => d.BusinessId != null && userIds.Contains(d.BusinessId.Value))
-                : devices.Where(d => d.CustomerId != null && userIds.Contains(d.CustomerId.Value))).ToListAsync();
+            return (role switch
+            {
+                UserRoles.Business => devices.Where(d => d.BusinessId != null && userIds.Contains(d.BusinessId.Value)),
+                UserRoles.Employee => devices.Where(d => d.EmployeeId != null && userIds.Contains(d.EmployeeId.Value)),
+                _ => devices.Where(d => d.CustomerId != null && userIds.Contains(d.CustomerId.Value))
+            }).ToListAsync();
         }
 
-        public async Task<(int? BusinessId, int? CustomerId)> GetProfilesAsync(string role, int userId)
+        public async Task<NotificationProfiles> GetProfilesAsync(string role, int userId)
         {
+            if (role == UserRoles.Employee) return new(EmployeeId: userId);
             var customers = _customers.Query().AsNoTracking();
             if (role == UserRoles.Business)
-                return (userId, await customers.Where(c => c.LinkedBusinessId == userId).Select(c => (int?)c.No).FirstOrDefaultAsync());
-            return (await customers.Where(c => c.No == userId).Select(c => c.LinkedBusinessId).FirstOrDefaultAsync(), userId);
+                return new(userId, await customers.Where(c => c.LinkedBusinessId == userId).Select(c => (int?)c.No).FirstOrDefaultAsync());
+            return new(await customers.Where(c => c.No == userId).Select(c => c.LinkedBusinessId).FirstOrDefaultAsync(), userId);
         }
     }
 

@@ -62,10 +62,11 @@ Tüm yanıtlar `{ success, message, data, errors }` zarfındadır. Korumalı end
 
 | Alan | Endpoint'ler |
 | --- | --- |
-| Kimlik | `POST /api/auth/register/business`, `POST /api/auth/register/customer`, `POST /api/auth/login`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/switch-role`, `GET /api/auth/external/providers`, `POST /api/auth/external` |
+| Kimlik | `POST /api/auth/register/business`, `POST /api/auth/register/customer`, `POST /api/auth/employee/activate`, `POST /api/auth/login`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/switch-role`, `POST /api/auth/link-customer`, `GET /api/auth/external/providers`, `POST /api/auth/external` |
 | Herkese açık | `GET /api/sectors`, `GET /api/locations/cities`, `GET /api/businesses/{id}/share`, `GET /api/businesses?search=&sectorId=&city=&latitude=&longitude=&radiusKm=&onlyWithLocation=`, `GET /api/businesses/{id}`, `GET /api/businesses/{id}/available-slots?serviceId=&date=&employeeId=` |
 | Müşteri | `GET/PUT /api/customers/me`, `GET /api/favorites`, `PUT/DELETE /api/favorites/{businessId}`, `GET/POST /api/appointments`, `POST /api/appointments/{id}/cancel` |
-| İşletme | `GET/PUT/DELETE /api/my-business`, `PUT /api/my-business/info`, `…/services`, `…/employees`, `GET/POST …/employees/{id}/time-offs`, `DELETE …/employees/{id}/time-offs/{timeOffId}`, `GET/PUT …/work-hours`, `GET/POST …/customers`, `PUT/DELETE …/customers/{recordNo}`, `POST …/customers/import`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete` |
+| İşletme | `GET/PUT/DELETE /api/my-business`, `PUT /api/my-business/info`, `…/services`, `…/employees`, `GET/POST …/employees/{id}/time-offs`, `DELETE …/employees/{id}/time-offs/{timeOffId}`, `POST …/employees/{id}/invite`, `DELETE …/employees/{id}/access`, `GET/PUT …/work-hours`, `GET/POST …/customers`, `PUT/DELETE …/customers/{recordNo}`, `POST …/customers/import`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete` |
+| Çalışan | `GET /api/employee`, `GET …/appointments`, `POST …/appointments/{id}/approve\|cancel\|complete`, `GET …/finance/summary`, `GET …/finance/expenses`, `POST …/customers` |
 | Kasa | `GET /api/my-business/finance/summary?from=&to=`, `GET/POST /api/my-business/finance/expenses`, `DELETE /api/my-business/finance/expenses/{id}` |
 | Bildirim | `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/read-all`, `POST/DELETE /api/notifications/devices`, anlık kanal: `/hubs/notifications` (SignalR) |
 | Duyuru | `GET/POST /api/my-business/announcements`, `PUT /api/customers/me/announcements` (müşterinin tercihi) |
@@ -109,7 +110,14 @@ cd mobile && npx expo start
 
 ### İşletme ↔ müşteri modu
 
-İşletme hesabı, İşletme sekmesindeki **Müşteri moduna geç** ile aynı e-posta/şifreye bağlı bir müşteri profiline geçer (`POST /api/auth/switch-role`; profil ilk geçişte oluşturulur). Müşteri modunda Profil sekmesinden **İşletme moduna geç** ile geri dönülür. Aynı e-postayla önceden ayrı bir müşteri hesabı açılmışsa geçiş 409 döner.
+İşletme hesabı, İşletme sekmesindeki **Müşteri moduna geç** ile aynı e-posta/şifreye bağlı bir müşteri profiline geçer (`POST /api/auth/switch-role`; profil ilk geçişte oluşturulur). Müşteri modunda Profil sekmesinden **İşletme moduna geç** ile geri dönülür. Aynı e-postayla önceden ayrı bir müşteri hesabı açılmışsa geçiş 409 döner; uygulama müşteri hesabının şifresini bir kez sorup iki hesabı bağlar (`POST /api/auth/link-customer`). İşletmesi olmayan müşteri hesabında geçiş seçeneği görünmez.
+
+### Çalışan girişi
+
+1. İşletme, Ekip sekmesinde çalışanı açıp **Davet et**'e dokunur ve çıkan kodu gönderir. Kod tek kullanımlıktır, 7 gün geçerlidir ve yalnızca üretildiğinde görünür.
+2. Çalışan giriş ekranında **Çalışan → Davet kodum var** ile kodu yazar, kendi e-postasını ve şifresini belirler. Sonra bu bilgilerle girer.
+
+Çalışan kendi randevularını görür. Diğerleri işletmenin verdiği yetkilere bağlıdır: tüm randevuları görme, kendi randevularını onaylama/iptal/tamamlama, kasayı görme, müşteri ekleme. Yetki değişikliği yeniden giriş gerektirmez. **Erişimi kapat** ya da çalışanı silmek oturumunu ve bildirimlerini hemen kapatır.
 
 ### İşletme sayfası paylaşımı
 
@@ -136,6 +144,8 @@ Son satırın çalışması için uygulama da `SHARE_HOST=<PublicBaseUrl alan ad
 | --- | --- |
 | Müşteri randevu aldı, randevusunu iptal etti | İşletme |
 | İşletme onayladı, reddetti, iptal etti | Müşteri |
+| Çalışana randevu alındı, randevusu onaylandı ya da iptal edildi | Çalışan (uygulamaya girişi varsa) |
+| Çalışan randevuyu reddetti veya iptal etti | Müşteri ve işletme |
 | İşletme duyuru gönderdi | Randevu almış ya da favorilerine eklemiş, duyuruları kapatmamış müşteriler (24 saatte en fazla 3 duyuru) |
 
 Her bildirim iki yoldan iletilir:

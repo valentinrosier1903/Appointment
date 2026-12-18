@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { CalendarCheck, Lock, Mail, Store, User } from 'lucide-react-native';
+import { CalendarCheck, Lock, Mail, Store, User, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
@@ -58,6 +58,7 @@ export default function LoginScreen() {
           options={[
             { value: 'Customer', label: 'Müşteri', icon: User },
             { value: 'Business', label: 'İşletme', icon: Store },
+            { value: 'Employee', label: 'Çalışan', icon: Users },
           ]}
         />
 
@@ -92,16 +93,29 @@ export default function LoginScreen() {
 
         <Button title="Giriş yap" onPress={submit} loading={loading} />
 
-        <SocialButtons role={role} verb="giriş yap" />
-
-        <Link href={{ pathname: '/register', params: { role } }} style={styles.register}>
-          <AppText color={colors.textMuted}>
-            Hesabınız yok mu?{' '}
-            <AppText variant="cardTitle" color={colors.accent}>
-              Kayıt olun
+        {role === 'Employee' ? (
+          <Link href="/employee-invite" style={styles.register}>
+            <AppText color={colors.textMuted}>
+              İlk girişiniz mi?{' '}
+              <AppText variant="cardTitle" color={colors.accent}>
+                Davet kodum var
+              </AppText>
             </AppText>
-          </AppText>
-        </Link>
+          </Link>
+        ) : (
+          <>
+            <SocialButtons role={role} verb="giriş yap" />
+
+            <Link href={{ pathname: '/register', params: { role } }} style={styles.register}>
+              <AppText color={colors.textMuted}>
+                Hesabınız yok mu?{' '}
+                <AppText variant="cardTitle" color={colors.accent}>
+                  Kayıt olun
+                </AppText>
+              </AppText>
+            </Link>
+          </>
+        )}
       </Screen>
     </KeyboardAvoidingView>
   );

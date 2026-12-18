@@ -57,7 +57,7 @@ namespace Appointment.Service.DTOs
         [Required(ErrorMessage = "Şifre zorunludur.")]
         public string Password { get; set; } = string.Empty;
 
-        /// <summary>"Business" veya "Customer".</summary>
+        /// <summary>"Business", "Customer" veya "Employee".</summary>
         [Required(ErrorMessage = "Rol zorunludur.")]
         public string Role { get; set; } = string.Empty;
     }
@@ -71,12 +71,32 @@ namespace Appointment.Service.DTOs
         public string NewPassword { get; set; } = string.Empty;
     }
 
+    /// <summary>Çalışan, işletmesinden aldığı davet koduyla kendi giriş bilgilerini belirler.</summary>
+    public class ActivateEmployeeRequest
+    {
+        [Required(ErrorMessage = "Davet kodu zorunludur."), MaxLength(32)]
+        public string Code { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz."), MaxLength(200)]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Şifre zorunludur."), MinLength(6, ErrorMessage = "Şifre en az 6 karakter olmalıdır.")]
+        public string Password { get; set; } = string.Empty;
+    }
+
+    public class LinkCustomerRequest
+    {
+        /// <summary>Aynı e-postalı müşteri hesabının şifresi.</summary>
+        [Required(ErrorMessage = "Müşteri hesabının şifresi zorunludur.")]
+        public string Password { get; set; } = string.Empty;
+    }
+
     public class ForgotPasswordRequest
     {
         [Required(ErrorMessage = "E-posta zorunludur."), EmailAddress(ErrorMessage = "Geçerli bir e-posta giriniz.")]
         public string Email { get; set; } = string.Empty;
 
-        /// <summary>"Business" veya "Customer".</summary>
+        /// <summary>"Business", "Customer" veya "Employee".</summary>
         [Required(ErrorMessage = "Rol zorunludur.")]
         public string Role { get; set; } = string.Empty;
     }
@@ -86,7 +106,7 @@ namespace Appointment.Service.DTOs
         [Required(ErrorMessage = "E-posta zorunludur.")]
         public string Email { get; set; } = string.Empty;
 
-        /// <summary>"Business" veya "Customer".</summary>
+        /// <summary>"Business", "Customer" veya "Employee".</summary>
         [Required(ErrorMessage = "Rol zorunludur.")]
         public string Role { get; set; } = string.Empty;
 

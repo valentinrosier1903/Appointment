@@ -21,6 +21,26 @@ namespace Appointment.Core.Aggregates.Employee
         public decimal CommissionRate { get; set; }
         public bool IsDeleted { get; set; }
 
+        /// <summary>Uygulamaya giriş e-postası; çalışan daveti kabul ederken kendisi belirler. İletişim e-postasından (Email) ayrıdır.</summary>
+        public string? LoginEmail { get; set; }
+        /// <summary>Doluysa çalışan uygulamaya girebilir.</summary>
+        public string? PasswordHash { get; set; }
+        /// <summary>Kullanılmamış davet kodunun hash'i.</summary>
+        public string? InviteCodeHash { get; set; }
+        /// <summary>UTC.</summary>
+        public DateTime? InviteExpiresAt { get; set; }
+
+        public bool HasAccess => PasswordHash != null;
+
+        /// <summary>Girişi ve bekleyen daveti kaldırır.</summary>
+        public void ClearAccess()
+        {
+            LoginEmail = null;
+            PasswordHash = null;
+            InviteCodeHash = null;
+            InviteExpiresAt = null;
+        }
+
         public EmployeePermission? EmployeePermission { get; set; }
 
         /// <summary>Çalışanın verebildiği hizmetler. Boşsa işletmenin tüm hizmetlerini verebilir.</summary>

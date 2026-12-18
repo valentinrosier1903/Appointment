@@ -3,7 +3,7 @@ namespace Appointment.Core.Common
     /// <summary>Kullanıcıya gönderilen bildirim (ör. yeni randevu talebi, onay, iptal, duyuru).</summary>
     public class UserNotification : Entity
     {
-        /// <summary>Alıcının rolü: UserRoles.Business veya UserRoles.Customer.</summary>
+        /// <summary>Alıcının rolü: UserRoles içindeki değerlerden biri.</summary>
         public string Role { get; set; } = string.Empty;
         public int UserId { get; set; }
         public NotificationType Type { get; set; }

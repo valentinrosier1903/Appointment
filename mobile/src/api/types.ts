@@ -1,6 +1,6 @@
 // API sözleşmesi: Appointment.Service/DTOs ile birebir aynı alan adları (camelCase).
 
-export type Role = 'Business' | 'Customer';
+export type Role = 'Business' | 'Customer' | 'Employee';
 export type AppointmentStatus = 'Pending' | 'Approved' | 'Cancelled' | 'Completed';
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 
@@ -130,6 +130,28 @@ export interface EmployeePermission {
   gainSee: boolean;
   appointmentsSee: boolean;
   addedCustomer: boolean;
+  /** Kendi randevularını onaylayabilir, iptal edip tamamlayabilir. */
+  appointmentsManage: boolean;
+}
+
+/** Çalışanın uygulamaya giriş durumu. */
+export type EmployeeAccess = 'None' | 'Invited' | 'Active';
+
+/** Kod yalnızca üretildiğinde döner. */
+export interface EmployeeInvite {
+  code: string;
+  expiresAt: string; // UTC ISO
+}
+
+/** Giriş yapmış çalışanın kendi görünümü. */
+export interface EmployeeProfile {
+  no: number;
+  fullName: string;
+  email: string;
+  mobileNo?: string;
+  businessId: number;
+  businessName: string;
+  permission: EmployeePermission;
 }
 
 export interface Employee {
@@ -149,6 +171,9 @@ export interface Employee {
   commissionRate: number;
   serviceIds: number[];
   permission: EmployeePermission;
+  access: EmployeeAccess;
+  loginEmail?: string;
+  inviteExpiresAt?: string; // UTC ISO
 }
 
 export type NotificationType = 'General' | 'AppointmentRequested' | 'AppointmentApproved' | 'AppointmentCancelled' | 'Announcement';

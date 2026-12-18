@@ -1,5 +1,6 @@
 using Appointment.Core.Aggregates.Business;
 using Appointment.Core.Aggregates.Customer;
+using Appointment.Core.Aggregates.Employee;
 using Appointment.Core.Common;
 using Appointment.Data.Repositories;
 using Appointment.Service.DTOs;
@@ -15,6 +16,7 @@ namespace Appointment.Service.Implementations
         private readonly IRepository<Business> _businesses;
         private readonly IRepository<BusinessSector> _sectors;
         private readonly IRepository<Customer> _customers;
+        private readonly IRepository<Employee> _employees;
         private readonly IRepository<ExternalLogin> _externalLogins;
         private readonly IRepository<PasswordResetCode> _resetCodes;
         private readonly IExternalTokenValidator _tokenValidator;
@@ -23,6 +25,7 @@ namespace Appointment.Service.Implementations
         private readonly TimeProvider _timeProvider;
         private readonly ExternalAuthOptions _externalAuth;
 
+        private const string InvalidRole = "Rol 'Business', 'Customer' veya 'Employee' olmalıdır.";
         private const int ResetCodeMinutes = 15;
         private const int ResetCodeMaxAttempts = 5;
         private static readonly TimeSpan ResetResendInterval = TimeSpan.FromSeconds(60);
@@ -31,6 +34,7 @@ namespace Appointment.Service.Implementations
             IRepository<Business> businesses,
             IRepository<BusinessSector> sectors,
             IRepository<Customer> customers,
+            IRepository<Employee> employees,
             IRepository<ExternalLogin> externalLogins,
             IRepository<PasswordResetCode> resetCodes,
             IExternalTokenValidator tokenValidator,
@@ -39,6 +43,7 @@ namespace Appointment.Service.Implementations
             TimeProvider timeProvider,
             IOptions<ExternalAuthOptions> externalAuth)
         {
+            _employees = employees;
             _externalLogins = externalLogins;
             _resetCodes = resetCodes;
             _tokenValidator = tokenValidator;
@@ -116,7 +121,15 @@ namespace Appointment.Service.Implementations
                 return ToUser(customer);
             }
 
-            throw new BusinessRuleException("Rol 'Business' veya 'Customer' olmalıdır.");
+            if (string.Equals(request.Role, UserRoles.Employee, StringComparison.OrdinalIgnoreCase))
+            {
+                var employee = await FindEmployeeAsync(email);
+                if (employee?.PasswordHash == null || !PasswordService.Verify(employee.PasswordHash, request.Password))
+                    throw new InvalidCredentialsException();
+                return EmployeeAccessService.ToUser(employee);
+            }
+
+            throw new BusinessRuleException(InvalidRole);
         }
 
         public async Task ChangePasswordAsync(string role, int userId, ChangePasswordRequest request)
@@ -127,6 +140,15 @@ namespace Appointment.Service.Implementations
                 if (!PasswordService.Verify(business.PasswordHash, request.CurrentPassword))
                     throw new BusinessRuleException("Mevcut şifre hatalı.");
                 await SetPasswordAsync(business, request.NewPassword);
+                return;
+            }
+
+            if (role == UserRoles.Employee)
+            {
+                var employee = await _employees.GetByIdAsync(userId) ?? throw new NotFoundException("Çalışan bulunamadı.");
+                if (employee.PasswordHash == null || !PasswordService.Verify(employee.PasswordHash, request.CurrentPassword))
+                    throw new BusinessRuleException("Mevcut şifre hatalı.");
+                await SetPasswordAsync(employee, request.NewPassword);
                 return;
             }
 
@@ -141,9 +163,12 @@ namespace Appointment.Service.Implementations
             var role = ResolveRole(request.Role);
             var email = NormalizeEmail(request.Email);
 
-            int? userId = role == UserRoles.Business
-                ? (await _businesses.Query().AsNoTracking().FirstOrDefaultAsync(b => b.Mail == email))?.No
-                : (await _customers.Query().AsNoTracking().FirstOrDefaultAsync(c => c.Email == email))?.No;
+            int? userId = role switch
+            {
+                UserRoles.Business => (await _businesses.Query().AsNoTracking().FirstOrDefaultAsync(b => b.Mail == email))?.No,
+                UserRoles.Employee => (await FindEmployeeAsync(email))?.No,
+                _ => (await _customers.Query().AsNoTracking().FirstOrDefaultAsync(c => c.Email == email))?.No
+            };
             // Hesap yoksa da aynı yanıt döner; aksi hâlde kayıtlı e-postalar bu uçtan öğrenilebilirdi.
             if (userId == null) return;
 
@@ -177,7 +202,8 @@ namespace Appointment.Service.Implementations
 
             var business = role == UserRoles.Business ? await _businesses.Query().FirstOrDefaultAsync(b => b.Mail == email) : null;
             var customer = role == UserRoles.Customer ? await _customers.Query().FirstOrDefaultAsync(c => c.Email == email) : null;
-            var userId = business?.No ?? customer?.No ?? throw new BusinessRuleException(invalid);
+            var employee = role == UserRoles.Employee ? await FindEmployeeAsync(email) : null;
+            var userId = business?.No ?? customer?.No ?? employee?.No ?? throw new BusinessRuleException(invalid);
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
             var entry = await _resetCodes.Query()
@@ -201,9 +227,24 @@ namespace Appointment.Service.Implementations
                 await SetPasswordAsync(business, request.NewPassword);
                 return ToUser(business);
             }
+            if (employee != null)
+            {
+                await SetPasswordAsync(employee, request.NewPassword);
+                return EmployeeAccessService.ToUser(employee);
+            }
             await SetPasswordAsync(customer!, request.NewPassword);
             return ToUser(customer!);
         }
+
+        private async Task SetPasswordAsync(Employee employee, string newPassword)
+        {
+            employee.PasswordHash = PasswordService.Hash(newPassword);
+            await _employees.UpdateAsync(employee);
+        }
+
+        /// <summary>Erişimi açık ve işletmesi silinmemiş çalışan.</summary>
+        private Task<Employee?> FindEmployeeAsync(string email) =>
+            _employees.Query().FirstOrDefaultAsync(e => e.LoginEmail == email && _businesses.Query().Any(b => b.No == e.BusinessId));
 
         /// <summary>İşletme şifresini ve varsa bağlı müşteri profilinin şifresini birlikte değiştirir.</summary>
         private async Task SetPasswordAsync(Business business, string newPassword)
@@ -235,19 +276,25 @@ namespace Appointment.Service.Implementations
         private static string ResolveRole(string role) =>
             string.Equals(role, UserRoles.Business, StringComparison.OrdinalIgnoreCase) ? UserRoles.Business
             : string.Equals(role, UserRoles.Customer, StringComparison.OrdinalIgnoreCase) ? UserRoles.Customer
-            : throw new BusinessRuleException("Rol 'Business' veya 'Customer' olmalıdır.");
+            : string.Equals(role, UserRoles.Employee, StringComparison.OrdinalIgnoreCase) ? UserRoles.Employee
+            : throw new BusinessRuleException(InvalidRole);
 
         public async Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId)
         {
+            // Çalışan No'su müşteri No'suyla karışmasın: aşağıda yalnızca işletme ve müşteri ele alınır.
+            if (currentRole == UserRoles.Employee)
+                throw new BusinessRuleException("Çalışan hesabı başka bir moda geçemez.");
+
             if (currentRole == UserRoles.Business)
             {
                 var business = await _businesses.GetByIdAsync(userId) ?? throw new NotFoundException("İşletme bulunamadı.");
                 var profile = await _customers.Query().FirstOrDefaultAsync(c => c.LinkedBusinessId == business.No);
                 if (profile == null)
                 {
-                    // E-postalar doğrulanmadığı için aynı e-postalı bağımsız bir müşteri hesabı otomatik bağlanmaz.
+                    // E-postalar doğrulanmadığı için aynı e-postalı bağımsız bir müşteri hesabı otomatik bağlanmaz;
+                    // uygulama 409'da şifre isteyip LinkCustomerAsync'i çağırır.
                     if (await _customers.AnyAsync(c => c.Email == business.Mail))
-                        throw new ConflictException("Bu e-posta ile ayrı bir müşteri hesabı zaten var. Müşteri olarak o hesapla giriş yapabilirsiniz.");
+                        throw new ConflictException("Bu e-posta ile ayrı bir müşteri hesabı zaten var. Geçiş için o hesabın şifresiyle iki hesabı bağlayın.");
 
                     profile = new Customer
                     {
@@ -270,6 +317,25 @@ namespace Appointment.Service.Implementations
             var linked = await _businesses.GetByIdAsync(customer.LinkedBusinessId.Value)
                 ?? throw new NotFoundException("Bağlı işletme bulunamadı.");
             return ToUser(linked);
+        }
+
+        public async Task<AuthUserDto> LinkCustomerAsync(int businessId, string customerPassword)
+        {
+            var business = await _businesses.GetByIdAsync(businessId) ?? throw new NotFoundException("İşletme bulunamadı.");
+            if (await _customers.AnyAsync(c => c.LinkedBusinessId == business.No))
+                throw new ConflictException("İşletmenize bağlı bir müşteri hesabı zaten var.");
+
+            var customer = await _customers.Query().FirstOrDefaultAsync(c => c.Email == business.Mail)
+                ?? throw new NotFoundException("Bu e-posta ile kayıtlı bir müşteri hesabı bulunamadı.");
+            // 401 değil 400: uygulama 401'de işletme oturumunu kapatır.
+            if (!PasswordService.Verify(customer.PasswordHash, customerPassword))
+                throw new BusinessRuleException("Müşteri hesabının şifresi hatalı.");
+            if (customer.LinkedBusinessId != null)
+                throw new ConflictException("Bu müşteri hesabı başka bir işletmeye bağlı.");
+
+            customer.LinkedBusinessId = business.No;
+            await _customers.UpdateAsync(customer);
+            return ToUser(customer);
         }
 
         public List<ExternalProviderDto> GetExternalProviders() => new()

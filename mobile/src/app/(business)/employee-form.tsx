@@ -3,7 +3,8 @@ import { Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { api, type BusinessService, type EmployeePermission } from '@/api';
+import { api, type BusinessService, type Employee, type EmployeePermission } from '@/api';
+import { EmployeeAccessSection } from '@/components/employee-access';
 import { EmployeeTimeOffSection } from '@/components/employee-time-off';
 import { AppText, Button, Chip, confirm, FormScreen, InfoNote, ListGroup, notify, Section, SwitchRow, TextField } from '@/components/ui';
 import { errorMessage } from '@/hooks/use-api';
@@ -16,7 +17,8 @@ export default function EmployeeFormScreen() {
   const [services, setServices] = useState<BusinessService[]>([]);
   const [form, setForm] = useState({ firstName: '', lastName: '', mobileNo: '', email: '', notes: '', commissionRate: '0' });
   const [serviceIds, setServiceIds] = useState<number[]>([]);
-  const [permission, setPermission] = useState<EmployeePermission>({ gainSee: false, appointmentsSee: true, addedCustomer: false });
+  const [permission, setPermission] = useState<EmployeePermission>({ gainSee: false, appointmentsSee: true, addedCustomer: false, appointmentsManage: false });
+  const [employee, setEmployee] = useState<Employee | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +28,7 @@ export default function EmployeeFormScreen() {
       .then(([s, e]) => {
         setServices(s);
         if (e) {
+          setEmployee(e);
           setForm({ firstName: e.firstName, lastName: e.lastName, mobileNo: e.mobileNo ?? '', email: e.email ?? '', notes: e.notes ?? '', commissionRate: String(e.commissionRate ?? 0) });
           setServiceIds(e.serviceIds);
           setPermission(e.permission);
@@ -55,9 +58,15 @@ export default function EmployeeFormScreen() {
       permission,
     };
     try {
-      if (employeeId) await api.myBusiness.updateEmployee(employeeId, body);
-      else await api.myBusiness.createEmployee(body);
-      router.back();
+      if (employeeId) {
+        await api.myBusiness.updateEmployee(employeeId, body);
+        router.back();
+      } else {
+        // Yeni çalışanın kartı açık kalır: sıradaki adım davet kodunu göndermek.
+        const created = await api.myBusiness.createEmployee(body);
+        setEmployee(created);
+        router.setParams({ id: String(created.no) });
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -83,6 +92,11 @@ export default function EmployeeFormScreen() {
       saving={saving}
       loading={loading}
       error={error}>
+      {employee ? (
+        <EmployeeAccessSection employee={employee} onChange={setEmployee} />
+      ) : (
+        <InfoNote>Çalışanı ekledikten sonra burada davet kodu oluşturup gönderebilirsiniz.</InfoNote>
+      )}
       <TextField label="Ad" value={form.firstName} onChangeText={set('firstName')} />
       <TextField label="Soyad" value={form.lastName} onChangeText={set('lastName')} />
       <TextField label="Telefon" value={form.mobileNo} onChangeText={set('mobileNo')} keyboardType="phone-pad" />
@@ -110,6 +124,7 @@ export default function EmployeeFormScreen() {
         <Section title="Yetkiler">
           <ListGroup>
             <SwitchRow title="Tüm randevuları görebilir" value={permission.appointmentsSee} onChange={(v) => setPermission((p) => ({ ...p, appointmentsSee: v }))} />
+            <SwitchRow title="Kendi randevularını onaylayabilir" value={permission.appointmentsManage} onChange={(v) => setPermission((p) => ({ ...p, appointmentsManage: v }))} />
             <SwitchRow title="Müşteri ekleyebilir" value={permission.addedCustomer} onChange={(v) => setPermission((p) => ({ ...p, addedCustomer: v }))} />
             <SwitchRow title="Kazanç ve kasayı görebilir" value={permission.gainSee} onChange={(v) => setPermission((p) => ({ ...p, gainSee: v }))} />
           </ListGroup>

@@ -18,6 +18,8 @@ import type {
   CreateAppointmentRequest,
   Customer,
   Employee,
+  EmployeeInvite,
+  EmployeeProfile,
   EmployeeTimeOff,
   Expense,
   FinanceSummary,
@@ -48,6 +50,9 @@ export const api = {
       http.post<AuthResponse>('/api/auth/login', { email, password, role }),
     registerBusiness: (body: RegisterBusinessRequest) => http.post<AuthResponse>('/api/auth/register/business', body),
     registerCustomer: (body: RegisterCustomerRequest) => http.post<AuthResponse>('/api/auth/register/customer', body),
+    /** Çalışan davet koduyla e-posta ve şifresini belirler; oturum açılır. */
+    activateEmployee: (code: string, email: string, password: string) =>
+      http.post<AuthResponse>('/api/auth/employee/activate', { code, email, password }),
     changePassword: (currentPassword: string, newPassword: string) =>
       http.post<boolean>('/api/auth/change-password', { currentPassword, newPassword }),
     /** Hesap varsa e-postasına 6 haneli sıfırlama kodu gönderir (yanıt her durumda aynıdır). */
@@ -57,6 +62,8 @@ export const api = {
       http.post<AuthResponse>('/api/auth/reset-password', { email, role, code, newPassword }),
     /** İşletme ↔ müşteri profili arasında geçiş; yeni rol için token döner. */
     switchRole: () => http.post<AuthResponse>('/api/auth/switch-role'),
+    /** switchRole 409 dönerse: aynı e-postalı müşteri hesabını şifresiyle işletmeye bağlar ve ona geçer. */
+    linkCustomer: (password: string) => http.post<AuthResponse>('/api/auth/link-customer', { password }),
     externalProviders: () => http.get<ExternalProviderInfo[]>('/api/auth/external/providers'),
     externalLogin: (provider: ExternalProvider, token: string, role: Role) =>
       http.post<AuthResponse>('/api/auth/external', { provider, token, role }),
@@ -101,6 +108,18 @@ export const api = {
     setAnnouncements: (enabled: boolean) => http.put<Customer>('/api/customers/me/announcements', { enabled }),
   },
 
+  /** Giriş yapmış çalışan. Yetkisi olmayan uçlar 403 döner. */
+  employee: {
+    me: () => http.get<EmployeeProfile>('/api/employee'),
+    appointments: (query: { from?: string; to?: string; status?: AppointmentStatus }) => http.get<Appointment[]>('/api/employee/appointments', query),
+    approve: (id: number) => http.post<Appointment>(`/api/employee/appointments/${id}/approve`),
+    cancel: (id: number) => http.post<Appointment>(`/api/employee/appointments/${id}/cancel`),
+    complete: (id: number) => http.post<Appointment>(`/api/employee/appointments/${id}/complete`),
+    financeSummary: (from: string, to: string) => http.get<FinanceSummary>('/api/employee/finance/summary', { from, to }),
+    expenses: (from: string, to: string) => http.get<Expense[]>('/api/employee/finance/expenses', { from, to }),
+    addCustomer: (body: SaveBusinessCustomerRequest) => http.post<BusinessCustomer>('/api/employee/customers', body),
+  },
+
   myBusiness: {
     get: () => http.get<BusinessDetail>('/api/my-business'),
     update: (body: UpdateBusinessRequest) => http.put<BusinessDetail>('/api/my-business', body),
@@ -119,6 +138,10 @@ export const api = {
     createEmployee: (body: SaveEmployeeRequest) => http.post<Employee>('/api/my-business/employees', body),
     updateEmployee: (id: number, body: SaveEmployeeRequest) => http.put<Employee>(`/api/my-business/employees/${id}`, body),
     deleteEmployee: (id: number) => http.delete<boolean>(`/api/my-business/employees/${id}`),
+
+    /** 7 gün geçerli davet kodu; önceki kod geçersiz olur. */
+    inviteEmployee: (id: number) => http.post<EmployeeInvite>(`/api/my-business/employees/${id}/invite`),
+    revokeEmployeeAccess: (id: number) => http.delete<boolean>(`/api/my-business/employees/${id}/access`),
 
     /** Çalışanın bugünden itibaren izin (off) saatleri. */
     timeOffs: (employeeId: number) => http.get<EmployeeTimeOff[]>(`/api/my-business/employees/${employeeId}/time-offs`),

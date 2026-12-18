@@ -24,6 +24,12 @@ namespace Appointment.Service.Interfaces
         /// </summary>
         Task<AuthUserDto> SwitchRoleAsync(string currentRole, int userId);
 
+        /// <summary>
+        /// İşletmeyi, aynı e-postayla önceden açılmış müşteri hesabına bağlar ve o hesaba geçer.
+        /// E-postalar doğrulanmadığı için müşteri hesabının şifresi istenir.
+        /// </summary>
+        Task<AuthUserDto> LinkCustomerAsync(int businessId, string customerPassword);
+
         /// <summary>Google / Facebook ile giriş.</summary>
         Task<AuthUserDto> ExternalLoginAsync(ExternalLoginRequest request);
         List<ExternalProviderDto> GetExternalProviders();
@@ -77,6 +83,29 @@ namespace Appointment.Service.Interfaces
         Task<List<EmployeeTimeOffDto>> GetTimeOffsAsync(int businessId, int employeeId, DateOnly? from = null);
         Task<EmployeeTimeOffDto> AddTimeOffAsync(int businessId, int employeeId, SaveEmployeeTimeOffRequest request);
         Task DeleteTimeOffAsync(int businessId, int employeeId, int timeOffId);
+    }
+
+    public interface IEmployeeAccessService
+    {
+        /// <summary>7 gün geçerli tek kullanımlık davet kodu üretir; önceki kod geçersiz olur.</summary>
+        Task<EmployeeInviteDto> InviteAsync(int businessId, int employeeId);
+
+        /// <summary>Çalışanın girişini, bekleyen davetini ve telefon bildirimlerini kapatır.</summary>
+        Task RevokeAsync(int businessId, int employeeId);
+        Task<AuthUserDto> ActivateAsync(ActivateEmployeeRequest request);
+
+        /// <summary>Token geçerliyken erişimi kapatılmış ya da silinmiş çalışan içeri alınmasın diye her istekte sorulur.</summary>
+        Task<bool> IsActiveAsync(int employeeId);
+        Task<EmployeeProfileDto> GetProfileAsync(int employeeId);
+
+        /// <summary>Yetki yoksa ForbiddenException; varsa çalışanın işletmesini döner.</summary>
+        Task<int> RequireAsync(int employeeId, Func<EmployeePermissionDto, bool> permission);
+
+        /// <summary>Görebileceği randevular: EmployeeId null ise işletmenin tümü, değilse yalnızca kendisininkiler.</summary>
+        Task<(int BusinessId, int? EmployeeId)> GetScopeAsync(int employeeId);
+
+        /// <summary>Randevu çalışanın kendisine aitse ve yönetme yetkisi varsa işletmesini döner.</summary>
+        Task<int> RequireOwnAppointmentAsync(int employeeId, int appointmentId);
     }
 
     public interface IFinanceService
@@ -133,7 +162,7 @@ namespace Appointment.Service.Interfaces
         Task<List<AppointmentDto>> GetBusinessAppointmentsAsync(int businessId, AppointmentQuery query);
         Task<AppointmentDto> GetAppointmentAsync(int id);
         Task<AppointmentDto> CancelByCustomerAsync(int customerId, int appointmentId);
-        Task<AppointmentDto> ChangeStatusByBusinessAsync(int businessId, int appointmentId, AppointmentStatus newStatus);
+        Task<AppointmentDto> ChangeStatusByBusinessAsync(int businessId, int appointmentId, AppointmentStatus newStatus, bool byEmployee = false);
     }
 
     /// <summary>Uygulamanın yapılandırılmış saat dilimine göre "şu an".</summary>

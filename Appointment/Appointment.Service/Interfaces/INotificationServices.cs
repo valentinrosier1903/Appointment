@@ -22,6 +22,8 @@ namespace Appointment.Service.Interfaces
 
     public record NotificationDelivery(int UserId, NotificationDto Notification);
 
+    public record NotificationProfiles(int? BusinessId = null, int? CustomerId = null, int? EmployeeId = null);
+
     public interface IPushDeviceService
     {
         /// <summary>Telefonu giriş yapan hesaba bağlar; başka hesaba bağlıysa ondan alınır.</summary>
@@ -32,8 +34,8 @@ namespace Appointment.Service.Interfaces
         Task RemoveInvalidAsync(IReadOnlyCollection<string> tokens);
         Task<List<PushDevice>> GetForAsync(string role, IReadOnlyCollection<int> userIds);
 
-        /// <summary>Aynı kişinin diğer profili: işletmenin bağlı müşterisi ya da müşterinin bağlı işletmesi.</summary>
-        Task<(int? BusinessId, int? CustomerId)> GetProfilesAsync(string role, int userId);
+        /// <summary>Kişinin bildirim alacağı profiller: işletme ile bağlı müşterisi birlikte; çalışan tek başına.</summary>
+        Task<NotificationProfiles> GetProfilesAsync(string role, int userId);
     }
 
     public interface IAnnouncementService

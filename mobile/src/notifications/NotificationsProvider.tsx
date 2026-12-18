@@ -110,6 +110,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       setBanner(null);
       // Bildirim kişinin diğer profiline geldiyse (işletme ↔ müşteri modu) önce ona geçilir.
       if (target.role !== role) {
+        // Çalışan hesabından ya da hesabına mod geçişi yoktur.
+        if (target.role === 'Employee' || role === 'Employee') return;
         await switchRole();
         router.replace('/');
         return;

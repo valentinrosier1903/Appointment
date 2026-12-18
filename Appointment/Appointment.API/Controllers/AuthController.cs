@@ -1,5 +1,6 @@
 using Appointment.API.Infrastructure;
 using Appointment.API.Models;
+using Appointment.Core.Common;
 using Appointment.Service.DTOs;
 using Appointment.Service.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -13,9 +14,11 @@ namespace Appointment.API.Controllers
     {
         private readonly IAuthService _authService;
         private readonly ITokenService _tokenService;
+        private readonly IEmployeeAccessService _employeeAccess;
 
-        public AuthController(IAuthService authService, ITokenService tokenService)
+        public AuthController(IAuthService authService, ITokenService tokenService, IEmployeeAccessService employeeAccess)
         {
+            _employeeAccess = employeeAccess;
             _authService = authService;
             _tokenService = tokenService;
         }
@@ -36,7 +39,15 @@ namespace Appointment.API.Controllers
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "Kayıt oluşturuldu.");
         }
 
-        /// <summary>Giriş. Role: "Business" veya "Customer".</summary>
+        /// <summary>Çalışan, işletmesinden aldığı davet koduyla e-posta ve şifresini belirler; oturum token'ı döner.</summary>
+        [HttpPost("employee/activate")]
+        public async Task<ServiceResponse<AuthResponse>> ActivateEmployee(ActivateEmployeeRequest request)
+        {
+            var user = await _employeeAccess.ActivateAsync(request);
+            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "Hesabınız hazır.");
+        }
+
+        /// <summary>Giriş. Role: "Business", "Customer" veya "Employee".</summary>
         [HttpPost("login")]
         public async Task<ServiceResponse<AuthResponse>> Login(LoginRequest request)
         {
@@ -54,6 +65,18 @@ namespace Appointment.API.Controllers
         {
             var user = await _authService.SwitchRoleAsync(User.GetRole(), User.GetUserId());
             return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user));
+        }
+
+        /// <summary>
+        /// İşletmeyi, aynı e-postayla ayrı açılmış müşteri hesabına bağlar ve müşteri token'ı döner.
+        /// switch-role 409 döndüğünde kullanılır; müşteri hesabının şifresi gerekir.
+        /// </summary>
+        [Authorize(Roles = UserRoles.Business)]
+        [HttpPost("link-customer")]
+        public async Task<ServiceResponse<AuthResponse>> LinkCustomer(LinkCustomerRequest request)
+        {
+            var user = await _authService.LinkCustomerAsync(User.GetUserId(), request.Password);
+            return ServiceResponse<AuthResponse>.Ok(_tokenService.CreateToken(user), "Hesaplarınız bağlandı.");
         }
 
         /// <summary>Hangi sosyal giriş sağlayıcılarının etkin olduğunu döner.</summary>

@@ -13,6 +13,8 @@ interface AuthState {
   login: (email: string, password: string, role: Role) => Promise<void>;
   registerCustomer: (body: RegisterCustomerRequest) => Promise<void>;
   registerBusiness: (body: RegisterBusinessRequest) => Promise<void>;
+  /** Davet koduyla çalışan hesabı açar ve giriş yapar. */
+  activateEmployee: (code: string, email: string, password: string) => Promise<void>;
   /** Google id_token / Facebook access_token ile giriş. */
   externalLogin: (provider: ExternalProvider, token: string, role: Role) => Promise<void>;
   /** E-postadaki kodla yeni şifre belirler ve oturum açar. */
@@ -20,6 +22,8 @@ interface AuthState {
   logout: () => Promise<void>;
   /** İşletme ↔ müşteri modu arasında geçer. */
   switchRole: () => Promise<void>;
+  /** Aynı e-postalı ayrı müşteri hesabını işletmeye bağlar ve müşteri moduna geçer. */
+  linkCustomer: (password: string) => Promise<void>;
   /** Profil adı değiştiğinde başlıklarda güncel görünmesi için. */
   updateUserName: (name: string) => void;
 }
@@ -71,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (email, password, role) => persist(await api.auth.login(email.trim(), password, role)),
       registerCustomer: async (body) => persist(await api.auth.registerCustomer(body)),
       registerBusiness: async (body) => persist(await api.auth.registerBusiness(body)),
+      activateEmployee: async (code, email, password) => persist(await api.auth.activateEmployee(code, email, password)),
       externalLogin: async (provider, token, role) => persist(await api.auth.externalLogin(provider, token, role)),
       resetPassword: async (email, role, code, newPassword) =>
         persist(await api.auth.resetPassword(email.trim(), role, code.trim(), newPassword)),
@@ -79,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await persist(null);
       },
       switchRole: async () => persist(await api.auth.switchRole()),
+      linkCustomer: async (password) => persist(await api.auth.linkCustomer(password)),
       updateUserName: (name) => {
         if (!session) return;
         void persist({ ...session, user: { ...session.user, name } });

@@ -622,6 +622,13 @@ namespace Appointment.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("InviteCodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("InviteExpiresAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -630,10 +637,17 @@ namespace Appointment.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("LoginEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("MobileNo")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PasswordHash")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Phone")
@@ -652,6 +666,14 @@ namespace Appointment.Data.Migrations
 
                     b.HasIndex("BusinessId");
 
+                    b.HasIndex("InviteCodeHash")
+                        .IsUnique()
+                        .HasFilter("[InviteCodeHash] IS NOT NULL");
+
+                    b.HasIndex("LoginEmail")
+                        .IsUnique()
+                        .HasFilter("[LoginEmail] IS NOT NULL");
+
                     b.ToTable("Employees");
                 });
 
@@ -664,6 +686,9 @@ namespace Appointment.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("No"));
 
                     b.Property<bool>("AddedCustomer")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AppointmentsManage")
                         .HasColumnType("bit");
 
                     b.Property<bool>("AppointmentsSee")
@@ -842,6 +867,9 @@ namespace Appointment.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EmployeeId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("LastSeenAt")

@@ -138,8 +138,12 @@ namespace Appointment.Service.Mappers
             {
                 GainSee = e.EmployeePermission.GainSee,
                 AppointmentsSee = e.EmployeePermission.AppointmentsSee,
-                AddedCustomer = e.EmployeePermission.AddedCustomer
-            }
+                AddedCustomer = e.EmployeePermission.AddedCustomer,
+                AppointmentsManage = e.EmployeePermission.AppointmentsManage
+            },
+            Access = e.HasAccess ? EmployeeAccess.Active : e.InviteCodeHash != null ? EmployeeAccess.Invited : EmployeeAccess.None,
+            LoginEmail = e.LoginEmail,
+            InviteExpiresAt = e.InviteExpiresAt is { } expires ? DateTime.SpecifyKind(expires, DateTimeKind.Utc) : null
         };
 
         public static EmployeeTimeOffDto ToDto(this EmployeeTimeOff o) => new()
@@ -168,6 +172,7 @@ namespace Appointment.Service.Mappers
             e.EmployeePermission.GainSee = r.Permission.GainSee;
             e.EmployeePermission.AppointmentsSee = r.Permission.AppointmentsSee;
             e.EmployeePermission.AddedCustomer = r.Permission.AddedCustomer;
+            e.EmployeePermission.AppointmentsManage = r.Permission.AppointmentsManage;
         }
 
         public static CustomerDto ToDto(this Customer c) => new()

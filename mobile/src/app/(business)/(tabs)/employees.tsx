@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { CalendarOff, Check, ChevronRight, Plus, UserPlus, X } from 'lucide-react-native';
+import { CalendarOff, Check, ChevronRight, Plus, Smartphone, UserPlus, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { api, type BusinessService, type Employee } from '@/api';
+import { api, type BusinessService, type Employee, type EmployeeAccess } from '@/api';
 import {
   AppText,
   Avatar,
@@ -21,6 +21,12 @@ import {
 import { useApi } from '@/hooks/use-api';
 import { radius, spacing, useTheme } from '@/theme';
 import { formatDateMedium, formatTime } from '@/utils/format';
+
+const ACCESS_LABEL: Record<EmployeeAccess, string> = {
+  None: 'Uygulamaya davet edilmedi',
+  Invited: 'Davet bekliyor',
+  Active: 'Uygulamayı kullanıyor',
+};
 
 const addEmployee = () => router.push('/employee-form');
 
@@ -80,11 +86,19 @@ function EmployeeCard({ employee: e, services }: { employee: Employee; services:
 
       <View style={styles.tags}>{e.serviceIds.length === 0 ? <Tag label="Tüm hizmetler" /> : names.map((name, i) => <Tag key={i} label={name} />)}</View>
 
+      <View style={styles.permission}>
+        <Icon icon={Smartphone} size={16} color={e.access === 'Active' ? colors.accent : colors.textMuted} />
+        <AppText variant="caption" color={e.access === 'Active' ? colors.text : colors.textMuted}>
+          {ACCESS_LABEL[e.access]}
+        </AppText>
+      </View>
+
       <View style={styles.permissions}>
         <AppText variant="label" color={colors.textSecondary}>
           Yetkiler
         </AppText>
         <Permission label="Tüm randevuları görebilir" granted={e.permission.appointmentsSee} />
+        <Permission label="Kendi randevularını onaylayabilir" granted={e.permission.appointmentsManage} />
         <Permission label="Müşteri ekleyebilir" granted={e.permission.addedCustomer} />
         <Permission label="Kazanç ve kasayı görebilir" granted={e.permission.gainSee} />
       </View>
@@ -105,7 +119,7 @@ function EmployeeCard({ employee: e, services }: { employee: Employee; services:
 
       <View style={[styles.edit, { borderTopColor: colors.divider }]}>
         <AppText variant="buttonSm" color={colors.accent}>
-          Düzenle
+          {e.access === 'None' ? 'Düzenle ve davet et' : 'Düzenle'}
         </AppText>
         <Icon icon={ChevronRight} size={16} color={colors.accent} />
       </View>
